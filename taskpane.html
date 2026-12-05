@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Thể Thức</title>
+  <!-- Thu vien Office.js cua Microsoft (bat buoc cho add-in Word) -->
+  <script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
+  <link rel="stylesheet" href="taskpane.css" />
+</head>
+<body>
+  <header>
+    <img src="assets/icon-32.png" alt="" width="28" height="28" />
+    <div>
+      <h1>Thể Thức</h1>
+      <div class="sub">Sửa thể thức và chính tả ngay trong Word</div>
+    </div>
+  </header>
+
+  <main>
+    <div class="actions">
+      <button id="btnFormat" class="primary" disabled>Sửa thể thức</button>
+      <button id="btnSpell" disabled>Sửa chính tả</button>
+    </div>
+    <p class="hint" id="modeHint">
+      <b>Sửa thể thức</b>: sửa lề, phông, tiêu đề, số ký hiệu, chữ ký… và chính tả giống app, ngay trên văn bản đang mở.<br />
+      <b>Sửa chính tả</b>: chỉ sửa các chữ sai, không đổi định dạng.<br />Không ưng thì bấm Hoàn tác (Ctrl+Z / Cmd+Z).
+    </p>
+
+    <details id="optBox">
+      <summary>Tùy chọn</summary>
+      <label class="field">Loại văn bản
+        <select id="optStandard"><option value="-1">Tự nhận biết (khuyên dùng)</option></select>
+      </label>
+      <label class="check"><input type="checkbox" id="optTrack" /> Đánh dấu chỗ sửa (Track Changes) để lãnh đạo duyệt</label>
+      <label class="check"><input type="checkbox" id="optSpell" checked /> Kiểm tra chính tả</label>
+      <label class="check"><input type="checkbox" id="optPages" checked /> Đánh số trang</label>
+      <label class="check"><input type="checkbox" id="optTone" checked /> Đặt dấu thanh kiểu mới (hoà → hòa)</label>
+    </details>
+
+    <div id="status" class="status">Đang nạp bộ sửa… (lần đầu có thể mất vài chục giây)</div>
+
+    <section id="result" hidden>
+      <div id="docInfo" class="docinfo"></div>
+      <div class="actions">
+        <button id="btnCheck">Kiểm tra lại</button>
+      </div>
+      <div id="findings"></div>
+      <div id="changes"></div>
+    </section>
+  </main>
+
+  <footer>
+    Tác giả: Aston (Nguyen Binh) · Hỗ trợ kỹ thuật: 0365955359<br />
+    Phần mềm dùng nội bộ, cấm kinh doanh dưới mọi hình thức.<br />
+    <span id="ver">Phiên bản 0.9.2</span> · Văn bản xử lý ngay trong máy, không gửi đi đâu.
+  </footer>
+
+  <script type="module" src="taskpane.js"></script>
+</body>
+</html>

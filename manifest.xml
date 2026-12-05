@@ -1,0 +1,116 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Manifest add-in Word "The Thuc". File nay la MAU: build-addin.sh thay https://binhnguyenaston-arch.github.io/thethuc-addin, 6f4c2a7e-3b1d-4e8a-9c55-7d2e1a0b9f31, Thể Thức
+  de sinh manifest.xml (ban dat tren GitHub Pages) va manifest-local.xml (chay thu tren may, https://localhost:3000).
+-->
+<OfficeApp xmlns="http://schemas.microsoft.com/office/appforoffice/1.1"
+           xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+           xmlns:bt="http://schemas.microsoft.com/office/officeappbasictypes/1.0"
+           xmlns:ov="http://schemas.microsoft.com/office/taskpaneappversionoverrides"
+           xsi:type="TaskPaneApp">
+  <Id>6f4c2a7e-3b1d-4e8a-9c55-7d2e1a0b9f31</Id>
+  <Version>0.9.2.0</Version>
+  <ProviderName>Aston (Nguyen Binh)</ProviderName>
+  <DefaultLocale>vi-VN</DefaultLocale>
+  <DisplayName DefaultValue="Thể Thức" />
+  <Description DefaultValue="Sửa thể thức văn bản Đảng (HD 05), chính quyền (NĐ 30/2020), Mặt trận và sửa chính tả ngay trong Word. Tác giả: Aston (Nguyen Binh). Hỗ trợ kỹ thuật: 0365955359. Phần mềm dùng nội bộ, cấm kinh doanh dưới mọi hình thức." />
+  <IconUrl DefaultValue="https://binhnguyenaston-arch.github.io/thethuc-addin/assets/icon-32.png" />
+  <HighResolutionIconUrl DefaultValue="https://binhnguyenaston-arch.github.io/thethuc-addin/assets/icon-64.png" />
+  <SupportUrl DefaultValue="https://binhnguyenaston-arch.github.io/thethuc-addin/huong-dan.html" />
+  <AppDomains>
+    <AppDomain>https://binhnguyenaston-arch.github.io/thethuc-addin</AppDomain>
+  </AppDomains>
+  <Hosts>
+    <Host Name="Document" />
+  </Hosts>
+  <Requirements>
+    <Sets DefaultMinVersion="1.1">
+      <Set Name="WordApi" MinVersion="1.1" />
+    </Sets>
+  </Requirements>
+  <DefaultSettings>
+    <SourceLocation DefaultValue="https://binhnguyenaston-arch.github.io/thethuc-addin/taskpane.html" />
+  </DefaultSettings>
+  <Permissions>ReadWriteDocument</Permissions>
+
+  <VersionOverrides xmlns="http://schemas.microsoft.com/office/taskpaneappversionoverrides" xsi:type="VersionOverridesV1_0">
+    <Hosts>
+      <Host xsi:type="Document">
+        <DesktopFormFactor>
+          <GetStarted>
+            <Title resid="GetStarted.Title" />
+            <Description resid="GetStarted.Desc" />
+            <LearnMoreUrl resid="Help.Url" />
+          </GetStarted>
+          <ExtensionPoint xsi:type="PrimaryCommandSurface">
+            <OfficeTab id="TabHome">
+              <Group id="TheThuc.Group">
+                <Label resid="Group.Label" />
+                <Icon>
+                  <bt:Image size="16" resid="Icon.16" />
+                  <bt:Image size="32" resid="Icon.32" />
+                  <bt:Image size="80" resid="Icon.80" />
+                </Icon>
+                <Control xsi:type="Button" id="TheThuc.Format">
+                  <Label resid="Format.Label" />
+                  <Supertip>
+                    <Title resid="Format.Label" />
+                    <Description resid="Format.Tip" />
+                  </Supertip>
+                  <Icon>
+                    <bt:Image size="16" resid="Icon.16" />
+                    <bt:Image size="32" resid="Icon.32" />
+                    <bt:Image size="80" resid="Icon.80" />
+                  </Icon>
+                  <Action xsi:type="ShowTaskpane">
+                    <TaskpaneId>TheThucPane</TaskpaneId>
+                    <SourceLocation resid="Pane.Format" />
+                  </Action>
+                </Control>
+                <Control xsi:type="Button" id="TheThuc.Spell">
+                  <Label resid="Spell.Label" />
+                  <Supertip>
+                    <Title resid="Spell.Label" />
+                    <Description resid="Spell.Tip" />
+                  </Supertip>
+                  <Icon>
+                    <bt:Image size="16" resid="Icon.16" />
+                    <bt:Image size="32" resid="Icon.32" />
+                    <bt:Image size="80" resid="Icon.80" />
+                  </Icon>
+                  <Action xsi:type="ShowTaskpane">
+                    <TaskpaneId>TheThucPane</TaskpaneId>
+                    <SourceLocation resid="Pane.Spell" />
+                  </Action>
+                </Control>
+              </Group>
+            </OfficeTab>
+          </ExtensionPoint>
+        </DesktopFormFactor>
+      </Host>
+    </Hosts>
+    <Resources>
+      <bt:Images>
+        <bt:Image id="Icon.16" DefaultValue="https://binhnguyenaston-arch.github.io/thethuc-addin/assets/icon-16.png" />
+        <bt:Image id="Icon.32" DefaultValue="https://binhnguyenaston-arch.github.io/thethuc-addin/assets/icon-32.png" />
+        <bt:Image id="Icon.80" DefaultValue="https://binhnguyenaston-arch.github.io/thethuc-addin/assets/icon-80.png" />
+      </bt:Images>
+      <bt:Urls>
+        <bt:Url id="Pane.Format" DefaultValue="https://binhnguyenaston-arch.github.io/thethuc-addin/taskpane.html?mode=format" />
+        <bt:Url id="Pane.Spell" DefaultValue="https://binhnguyenaston-arch.github.io/thethuc-addin/taskpane.html?mode=spell" />
+        <bt:Url id="Help.Url" DefaultValue="https://binhnguyenaston-arch.github.io/thethuc-addin/huong-dan.html" />
+      </bt:Urls>
+      <bt:ShortStrings>
+        <bt:String id="Group.Label" DefaultValue="Thể Thức" />
+        <bt:String id="Format.Label" DefaultValue="Sửa thể thức" />
+        <bt:String id="Spell.Label" DefaultValue="Sửa chính tả" />
+        <bt:String id="GetStarted.Title" DefaultValue="Thể Thức đã sẵn sàng" />
+      </bt:ShortStrings>
+      <bt:LongStrings>
+        <bt:String id="Format.Tip" DefaultValue="Kiểm tra và sửa thể thức (lề, phông, tiêu đề, số ký hiệu, chữ ký…) kèm chính tả giống app Thể Thức, ngay trên văn bản đang mở (Hoàn tác được)." />
+        <bt:String id="Spell.Tip" DefaultValue="Kiểm tra chính tả, câu chữ; sửa các chữ đã chọn ngay trong văn bản đang mở, có thể đánh dấu Track Changes." />
+        <bt:String id="GetStarted.Desc" DefaultValue="Bấm Sửa thể thức hoặc Sửa chính tả ở thẻ Home (Trang đầu). Tác giả: Aston (Nguyen Binh) · Hỗ trợ: 0365955359." />
+      </bt:LongStrings>
+    </Resources>
+  </VersionOverrides>
+</OfficeApp>

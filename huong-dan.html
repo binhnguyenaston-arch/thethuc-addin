@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Hướng dẫn Thể Thức</title>
+<style>
+:root{--text:#1f2933;--muted:#5f6b7a;--line:#d8dee6;--bg:#fff}
+@media (prefers-color-scheme:dark){:root{--text:#e6e9ed;--muted:#a3adb8;--line:#3a424c;--bg:#171a1e}}
+body{margin:0 auto;max-width:760px;padding:16px;font:15px/1.55 "Segoe UI",-apple-system,Arial,sans-serif;color:var(--text);background:var(--bg)}
+h1{font-size:24px}h2{font-size:19px;margin-top:28px}code{background:rgba(127,127,127,.15);padding:1px 4px;border-radius:4px}
+table{border-collapse:collapse;width:100%}td,th{border:1px solid var(--line);padding:6px;text-align:left;vertical-align:top}
+hr{border:0;border-top:1px solid var(--line);margin:24px 0}li{margin:4px 0}
+</style></head><body>
+<h1>Cài add-in Thể Thức vào Word</h1>
+<p>Add-in Thể Thức là phiên bản nằm ngay trong Microsoft Word, cho kết quả giống app Thể Thức.</p>
+<p>Tác giả: <b>Aston (Nguyen Binh)</b> · Hỗ trợ kỹ thuật: <b>0365955359</b> · Phần mềm dùng nội bộ, <b>cấm kinh doanh dưới mọi hình thức</b>.</p>
+<p><b>Cần có:</b></p>
+<ul>
+<li>Word 2016 trở lên trên Windows, hoặc Word cho Mac.</li>
+<li>Có mạng khi mở add-in. Lần đầu tải khoảng 6 MB, các lần sau nhanh hơn.</li>
+</ul>
+<p>Văn bản được xử lý <b>ngay trong máy</b>, không gửi lên mạng.</p>
+<p>Nhận từ người quản lý file <code>TheThuc-WordAddin.zip</code>, rồi làm theo hướng dẫn cho máy của mình.</p>
+<hr />
+<h2>Máy Windows</h2>
+<ol>
+<li>Bấm chuột phải vào <code>TheThuc-WordAddin.zip</code>, chọn <b>Extract All…</b> (Giải nén tất cả), rồi bấm <b>Extract</b>.</li>
+<li>Mở thư mục vừa giải nén, bấm đúp <b><code>cai-dat-windows.bat</code></b>.</li>
+<ul>
+<li>Nếu Windows hiện khung xanh <i>"Windows protected your PC"</i>: bấm <b>More info</b>, rồi bấm <b>Run anyway</b>.</li>
+</ul>
+<li>Cửa sổ đen báo <i>"Đã cài add-in Thể Thức"</i>. Bấm phím bất kỳ để đóng.</li>
+<li><b>Tắt hẳn Word</b> (đóng hết các cửa sổ Word), rồi mở lại.</li>
+<li>Mở một văn bản. Ở thẻ <b>Home</b> (Trang đầu), bấm <b>Add-ins</b>, xuống mục <b>Developer Add-ins</b>, bấm <b>Thể Thức</b>.</li>
+<li>Hai nút <b>Sửa thể thức</b> và <b>Sửa chính tả</b> hiện ở cuối thẻ <b>Home</b>. Từ lần sau chỉ cần bấm hai nút này.</li>
+</ol>
+<p>Gỡ: bấm đúp <code>go-cai-dat-windows.bat</code>.</p>
+<h2>Máy Mac</h2>
+<ol>
+<li>Bấm đúp <code>TheThuc-WordAddin.zip</code> để giải nén.</li>
+<li>Trong thư mục vừa giải nén, <b>bấm chuột phải</b> (hoặc giữ Control rồi bấm) vào <b><code>cai-dat-mac.command</code></b>, chọn <b>Open</b> (Mở), rồi bấm <b>Open</b> lần nữa.</li>
+<ul>
+<li>Nếu macOS báo <i>"không thể mở vì không xác định được nhà phát triển"</i>: vào <b>System Settings</b> (Cài đặt hệ thống), chọn <b>Privacy &amp; Security</b> (Quyền riêng tư &amp; Bảo mật), kéo xuống dưới, bấm <b>Open Anyway</b> (Vẫn mở).</li>
+</ul>
+<li>Cửa sổ Terminal báo <i>"Đã cài add-in Thể Thức"</i>. Bấm phím bất kỳ, rồi đóng cửa sổ.</li>
+<li><b>Thoát hẳn Word</b> (Cmd+Q), rồi mở lại.</li>
+<li>Mở một văn bản. Ở thẻ <b>Home</b>, bấm <b>Add-ins</b>, xuống mục <b>Developer Add-ins</b>, bấm <b>Thể Thức</b>.</li>
+<li>Hai nút <b>Sửa thể thức</b> và <b>Sửa chính tả</b> hiện ở cuối thẻ <b>Home</b>.</li>
+</ol>
+<p>Gỡ: mở <code>go-cai-dat-mac.command</code> theo cách ở bước 2.</p>
+<p><b>Máy Mac Intel đời cũ (macOS 10.15):</b> cài giống hệt. Word bản cũ (16.66) vẫn dùng được, nhưng nút <i>Sửa thể thức</i> trên bản này chỉ thay phần thân văn bản. Lề và đầu trang có thể chưa đổi; khi đó nên dùng app Thể Thức.</p>
+<hr />
+<h2>Cách dùng</h2>
+<ul>
+<li><b>Sửa thể thức</b>: khung bên phải tự kiểm tra văn bản và liệt kê:</li>
+<ul>
+<li><b>lỗi phải sửa tay</b>;</li>
+<li><b>chỗ nên xem lại</b>;</li>
+<li><b>các chữ sẽ sửa</b>: chữ cũ gạch đỏ, chữ mới tô xanh. Bỏ dấu tích ở chỗ nào thì chỗ đó giữ nguyên. Chỗ ghi <i>(chưa chắc)</i> thì mặc định không sửa.</li>
+</ul>
+</ul>
+<p>  Bấm nút <b>Sửa thể thức</b> để sửa lề, phông, tiêu đề, số ký hiệu, ngày tháng, chữ ký… và chính tả, <b>ngay trên văn bản đang mở</b>, giống app.</p>
+<ul>
+<li><b>Sửa chính tả</b>: chỉ sửa các chữ sai đã chọn, <b>không đổi định dạng</b>.</li>
+<li><b>Không ưng</b>: bấm <b>Hoàn tác</b> (Ctrl+Z trên Windows, Cmd+Z trên Mac). Một lần Hoàn tác là trả lại toàn bộ lần sửa vừa rồi.</li>
+<li><b>Tùy chọn</b> (bấm để mở):</li>
+<ul>
+<li><b>Loại văn bản</b>: Tự nhận biết, Đảng, chính quyền, Mặt trận.</li>
+<li><b>Đánh dấu chỗ sửa (Track Changes) để lãnh đạo duyệt</b>.</li>
+<li>Kiểm tra chính tả, đánh số trang, đặt dấu thanh kiểu mới.</li>
+</ul>
+<li>Bấm vào một dòng trong danh sách để Word chọn đúng chỗ đó trong văn bản.</li>
+<li>Nhớ <b>Lưu</b> (Ctrl+S hoặc Cmd+S) sau khi sửa.</li>
+</ul>
+<p><b>Lưu ý:</b> nút <b>Sửa chính tả</b> không tự sửa các chỗ app chỉnh âm thầm, như dấu cách thừa hay dấu thanh kiểu cũ (<code>hoà</code> → <code>hòa</code>). Muốn sửa cả những chỗ đó thì dùng <b>Sửa thể thức</b>.</p>
+<h2>Gặp lỗi</h2>
+<table>
+<tr><th>Hiện tượng</th><th>Cách xử lý</th></tr>
+<tr><td>Khung báo <i>"Không nạp được bộ sửa"</i></td><td>Kiểm tra mạng, rồi đóng khung và bấm lại nút</td></tr>
+<tr><td>Không thấy mục Developer Add-ins</td><td>Tắt hẳn Word rồi mở lại; vẫn không thấy thì chạy lại file cài</td></tr>
+<tr><td>Có chỗ ghi <i>"không tìm thấy trong văn bản"</i></td><td>Dùng <b>Sửa thể thức</b>, hoặc sửa tay chỗ đó</td></tr>
+</table>
+<p>Cần giúp: gọi <b>0365955359</b>.</p>
+</body></html>

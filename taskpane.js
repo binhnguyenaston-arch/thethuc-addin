@@ -1,0 +1,368 @@
+// Khung "The Thuc" trong Word: goi loi C# (WebAssembly) tren chinh van ban dang mo.
+// Van ban xu ly hoan toan trong may, khong gui di dau.
+import { isFormatGroup, locate, wordSearchText, normText } from './locate.js';
+
+const $ = (id) => document.getElementById(id);
+let engine = null;          // ham [JSExport] cua loi C#
+let report = null;          // ket qua Kiem tra gan nhat
+let lastMode = 'format';    // nut vua bam: format | spell
+const choice = new Map();   // id cho sua -> co ap dung khong (nguoi dung chon)
+
+// ------------------------------------------------------------------ trang thai
+
+function status(msg, kind = '') {
+  const s = $('status');
+  s.textContent = msg;
+  s.className = 'status' + (kind ? ' ' + kind : '');
+  s.hidden = !msg;
+}
+
+function busy(on) {
+  for (const id of ['btnFormat', 'btnSpell', 'btnCheck']) $(id).disabled = on || !engine;
+}
+
+const OPT_KEY = 'thethuc-addin-options';
+function loadOptions() {
+  try {
+    const o = JSON.parse(localStorage.getItem(OPT_KEY) || '{}');
+    for (const k of ['optTrack', 'optSpell', 'optPages', 'optTone']) if (k in o) $(k).checked = !!o[k];
+    if ('optStandard' in o) $('optStandard').value = String(o.optStandard);
+  } catch { /* khong luu duoc thi dung mac dinh */ }
+}
+function saveOptions() {
+  try {
+    const o = {};
+    for (const k of ['optTrack', 'optSpell', 'optPages', 'optTone']) o[k] = $(k).checked;
+    o.optStandard = $('optStandard').value;
+    localStorage.setItem(OPT_KEY, JSON.stringify(o));
+  } catch { /* bo qua */ }
+}
+function opts() {
+  return {
+    standard: parseInt($('optStandard').value, 10),
+    track: $('optTrack').checked,
+    spell: $('optSpell').checked,
+    pages: $('optPages').checked,
+    tone: $('optTone').checked,
+  };
+}
+
+// ------------------------------------------------------------------ nap loi C#
+
+async function loadEngine() {
+  const { dotnet } = await import('./engine/dotnet.js');
+  const rt = await dotnet.create();
+  const exp = await rt.getAssemblyExports(rt.getConfig().mainAssemblyName);
+  engine = exp.TheThuc.WordAddin.Engine;
+  const sel = $('optStandard');
+  JSON.parse(engine.StandardsJson()).forEach((s, i) => {
+    const o = document.createElement('option');
+    o.value = String(i);
+    o.textContent = s.name;
+    o.title = s.description;
+    sel.appendChild(o);
+  });
+}
+
+// ------------------------------------------------------------------ doc van ban dang mo
+
+/** Toan bo van ban dang mo (ca phan chua luu) dang .docx. */
+function getDocBytes() {
+  return new Promise((resolve, reject) => {
+    Office.context.document.getFileAsync(Office.FileType.Compressed, { sliceSize: 4 * 1024 * 1024 }, (res) => {
+      if (res.status !== Office.AsyncResultStatus.Succeeded) return reject(new Error(res.error.message));
+      const file = res.value;
+      const parts = new Array(file.sliceCount);
+      let got = 0;
+      const done = (err) => file.closeAsync(() => (err ? reject(err) : resolve(concat(parts))));
+      for (let i = 0; i < file.sliceCount; i++) {
+        file.getSliceAsync(i, (r) => {
+          if (r.status !== Office.AsyncResultStatus.Succeeded) return done(new Error(r.error.message));
+          parts[r.value.index] = new Uint8Array(r.value.data);
+          if (++got === file.sliceCount) done();
+        });
+      }
+    });
+  });
+}
+
+function concat(parts) {
+  const total = parts.reduce((n, p) => n + p.length, 0);
+  const out = new Uint8Array(total);
+  let pos = 0;
+  for (const p of parts) { out.set(p, pos); pos += p.length; }
+  return out;
+}
+
+function toBase64(bytes) {
+  let s = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  return btoa(s);
+}
+
+function runEngine(bytes, save, decisions) {
+  const o = opts();
+  const json = engine.Run(bytes, o.standard, save, decisions ? JSON.stringify(decisions) : '', o.spell, o.track, o.pages, o.tone);
+  const r = JSON.parse(json);
+  if (r.error) throw new Error(r.error);
+  return r;
+}
+
+// ------------------------------------------------------------------ kiem tra (xem truoc)
+
+async function check() {
+  status('Đang kiểm tra văn bản…');
+  const bytes = await getDocBytes();
+  report = runEngine(bytes, false, null);
+  choice.clear();
+  for (const c of report.changes) choice.set(c.id, c.defaultOn);
+  render();
+  return bytes;
+}
+
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text != null) e.textContent = text;
+  return e;
+}
+
+function render() {
+  $('result').hidden = false;
+  $('docInfo').textContent = report.info.summary + (report.info.standard ? ' · ' + report.info.standard : '');
+
+  const f = $('findings');
+  f.replaceChildren();
+  const errors = report.findings.filter((x) => x.level === 'error');
+  const warns = report.findings.filter((x) => x.level === 'warning');
+  const section = (title, list, cls) => {
+    if (!list.length) return;
+    const h = el('h2', null, title);
+    h.appendChild(el('span', 'count', String(list.length)));
+    f.appendChild(h);
+    for (const x of list) {
+      const d = el('div', 'finding ' + cls);
+      d.appendChild(el('span', 'area', x.area + ': '));
+      d.appendChild(document.createTextNode(x.message));
+      f.appendChild(d);
+    }
+  };
+  section('Phải sửa tay trong Word', errors, 'error');
+  section('Nên xem lại', warns, 'warning');
+
+  const c = $('changes');
+  c.replaceChildren();
+  const spell = report.changes.filter((x) => !isFormatGroup(x.group));
+  const fmt = report.changes.filter((x) => isFormatGroup(x.group));
+  renderChanges(c, 'Chính tả, câu chữ', spell);
+  renderChanges(c, 'Thể thức (số ký hiệu, ngày, trích yếu, dấu câu…)', fmt);
+  if (!report.changes.length) c.appendChild(el('p', 'hint', 'Không có chữ nào cần sửa. Bấm "Sửa thể thức" để chuẩn hóa lề, phông, tiêu đề, chữ ký.'));
+}
+
+function renderChanges(host, title, list) {
+  if (!list.length) return;
+  const h = el('h2', null, title);
+  const right = el('span');
+  right.appendChild(el('span', 'count', list.length + ' chỗ '));
+  const all = el('button', 'small', 'Chọn hết');
+  all.onclick = () => { list.forEach((x) => choice.set(x.id, true)); render(); };
+  const none = el('button', 'small', 'Bỏ chọn');
+  none.onclick = () => { list.forEach((x) => choice.set(x.id, false)); render(); };
+  right.append(all, ' ', none);
+  h.appendChild(right);
+  host.appendChild(h);
+
+  let group = null;
+  for (const x of list) {
+    if (x.group !== group) {
+      group = x.group;
+      host.appendChild(el('div', 'group', group));
+    }
+    const row = el('div', 'change' + (x.defaultOn ? '' : ' unsure') + (x._done ? ' done' : '') + (x._miss ? ' miss' : ''));
+    const cb = el('input');
+    cb.type = 'checkbox';
+    cb.checked = !!choice.get(x.id);
+    cb.disabled = !!x._done;
+    cb.onchange = () => choice.set(x.id, cb.checked);
+    cb.title = 'Bỏ chọn = giữ nguyên chữ cũ';
+    const txt = el('div', 'txt');
+    txt.title = 'Bấm để xem chỗ này trong văn bản';
+    txt.append(el('span', 'ctx', x.contextBefore), el('del', null, x.before), el('ins', null, x.after), el('span', 'ctx', x.contextAfter));
+    txt.onclick = () => showInDoc(x).catch(() => {});
+    row.append(cb, txt);
+    host.appendChild(row);
+  }
+}
+
+// ------------------------------------------------------------------ chon cho sua trong van ban
+
+async function findRange(context, paragraphs, x) {
+  const hit = locate(paragraphs.items.map((p) => p.text), x);
+  if (!hit || x.before.length > 255) return null;
+  const ranges = paragraphs.items[hit.para].search(wordSearchText(x.before), { matchCase: true });
+  ranges.load('items');
+  await context.sync();
+  const r = ranges.items[hit.occ];
+  return r ? { range: r, hit } : null;
+}
+
+async function showInDoc(x) {
+  await Word.run(async (context) => {
+    const paragraphs = context.document.body.paragraphs;
+    paragraphs.load('items/text');
+    await context.sync();
+    const f = await findRange(context, paragraphs, x);
+    if (f) {
+      f.range.select();
+      await context.sync();
+    }
+  });
+}
+
+// ------------------------------------------------------------------ sua chinh ta ngay trong van ban
+
+async function fixSpelling() {
+  if (!report) await check();
+  const todo = report.changes.filter((x) => !isFormatGroup(x.group) && choice.get(x.id) && !x._done);
+  if (!todo.length) {
+    status('Không có chỗ chính tả nào được chọn để sửa.', 'ok');
+    return;
+  }
+  status(`Đang sửa ${todo.length} chỗ chính tả…`);
+  let ok = 0, miss = 0;
+  await Word.run(async (context) => {
+    const doc = context.document;
+    let oldMode = null;
+    if (opts().track && Office.context.requirements.isSetSupported('WordApi', '1.4')) {
+      doc.load('changeTrackingMode');
+      await context.sync();
+      oldMode = doc.changeTrackingMode;
+      doc.changeTrackingMode = Word.ChangeTrackingMode.trackAll;
+      await context.sync();
+    }
+    const paragraphs = doc.body.paragraphs;
+    paragraphs.load('items/text');
+    await context.sync();
+    // 1) Tim vi tri moi cho sua tren chu goc (khong sua gi) – mot lan gui cho Word
+    const texts = paragraphs.items.map((p) => normText(p.text));
+    const plan = [];
+    const taken = texts.map(() => []);   // khoang [dau, cuoi) da co cho sua trong moi doan
+    for (const x of todo) {
+      const hit = x.before.length <= 255 ? locate(texts, x) : null;
+      const end = hit ? hit.offset + x.before.length : 0;
+      if (!hit || taken[hit.para].some(([a, b]) => hit.offset < b && end > a)) {
+        x._miss = true; miss++;
+        continue;
+      }
+      taken[hit.para].push([hit.offset, end]);
+      const ranges = paragraphs.items[hit.para].search(wordSearchText(x.before), { matchCase: true });
+      ranges.load('items');
+      plan.push({ x, hit, ranges });
+    }
+    await context.sync();
+    // 2) Thay chu tat ca cung luc: Word ghi thanh MOT buoc Hoan tac
+    for (const { x, hit, ranges } of plan) {
+      const r = ranges.items[hit.occ];
+      if (r) { r.insertText(x.after, 'Replace'); x._done = true; ok++; } else { x._miss = true; miss++; }
+    }
+    await context.sync();
+    if (oldMode !== null) {
+      doc.changeTrackingMode = oldMode;
+      await context.sync();
+    }
+  });
+  render();
+  status(`Đã sửa ${ok} chỗ chính tả ngay trong văn bản` +
+    (opts().track ? ' (có đánh dấu Track Changes)' : '') + '.' +
+    (miss ? `\n${miss} chỗ không tìm thấy (đánh dấu đỏ bên dưới) – dùng "Sửa thể thức" để sửa đủ.` : '') +
+    '\nKhông ưng thì bấm Hoàn tác (Ctrl+Z / Cmd+Z) trong Word.', miss ? '' : 'ok');
+}
+
+// ------------------------------------------------------------------ sua the thuc (giong app)
+
+async function fixFormat() {
+  const bytes = report ? await getDocBytes() : await check();
+  status('Đang sửa thể thức…');
+  const decisions = {};
+  for (const [id, on] of choice) decisions[id] = on;
+  const r = runEngine(bytes, true, decisions);
+  const out = engine.TakeOutput();
+  if (!out || !out.length) throw new Error('Không tạo được bản đã sửa.');
+  const b64 = toBase64(out);
+  const applied = r.changes.filter((x) => x.applied).length;
+  // Thay toan bo noi dung van ban dang mo bang ban da sua (giong het file _da-sua cua app).
+  // Khong tao file moi; khong ung thi Hoan tac (Ctrl+Z / Cmd+Z) trong Word.
+  await Word.run(async (context) => {
+    if (Office.context.requirements.isSetSupported('WordApi', '1.5')) {
+      // Ca le, kho giay, dau trang / chan trang, kieu chu (styles)
+      context.document.insertFileFromBase64(b64, Word.InsertLocation.replace, {
+        importTheme: true,
+        importStyles: true,
+        importParagraphSpacing: true,
+        importPageColor: true,
+        importDifferentOddEvenPages: true,
+        importCustomProperties: false,
+        importCustomXmlParts: false,
+        importChangeTrackingMode: false,
+      });
+    } else {
+      // Word doi cu (vd Mac macOS 10.15): chi thay phan than van ban
+      context.document.body.insertFileFromBase64(b64, Word.InsertLocation.replace);
+    }
+    await context.sync();
+  });
+  report = null;
+  $('result').hidden = true;
+  status(`Đã sửa thể thức ngay trên văn bản đang mở (${applied} chỗ sửa chữ` +
+    (opts().track ? ', có đánh dấu Track Changes' : '') + ').\n' +
+    'Không ưng thì bấm Hoàn tác (Ctrl+Z / Cmd+Z) trong Word. Nhớ bấm Lưu khi xong.', 'ok');
+}
+
+// ------------------------------------------------------------------ khoi dong
+
+function guard(fn) {
+  return async () => {
+    busy(true);
+    try {
+      await fn();
+    } catch (e) {
+      status('Có lỗi: ' + (e && e.message ? e.message : e) + '\nLiên hệ hỗ trợ kỹ thuật: 0365955359.', 'err');
+    } finally {
+      busy(false);
+    }
+  };
+}
+
+Office.onReady(async (info) => {
+  loadOptions();
+  const params = new URLSearchParams(location.search);
+  lastMode = params.get('mode') === 'spell' ? 'spell' : 'format';
+  for (const id of ['optTrack', 'optSpell', 'optPages', 'optTone', 'optStandard']) {
+    $(id).addEventListener('change', () => { saveOptions(); report = null; });
+  }
+  $('btnFormat').onclick = guard(fixFormat);
+  $('btnSpell').onclick = guard(fixSpelling);
+  $('btnCheck').onclick = guard(async () => { await check(); status(''); });
+
+  if (info.host && info.host !== Office.HostType.Word) {
+    status('Add-in này chỉ dùng trong Microsoft Word.', 'err');
+    return;
+  }
+  try {
+    await loadEngine();
+    loadOptions(); // chon lai chuan da luu sau khi co danh sach
+  } catch (e) {
+    status('Không nạp được bộ sửa: ' + (e && e.message ? e.message : e) +
+      '\nKiểm tra kết nối mạng rồi mở lại add-in.', 'err');
+    return;
+  }
+  busy(false);
+  // Mo tu nut tren ribbon: kiem tra ngay de xem truoc
+  await guard(async () => {
+    await check();
+    const n = report.changes.length;
+    status(lastMode === 'spell'
+      ? `Đã kiểm tra: ${report.changes.filter((x) => !isFormatGroup(x.group)).length} chỗ chính tả, câu chữ. Bỏ chọn chỗ không muốn sửa rồi bấm "Sửa chính tả".`
+      : `Đã kiểm tra: ${n} chỗ sửa chữ, ${report.findings.filter((x) => x.level === 'error').length} lỗi phải sửa tay. Xem bên dưới rồi bấm "Sửa thể thức".`);
+  })();
+});
