@@ -1,6 +1,6 @@
 // Khung "The Thuc" trong Word: goi loi C# (WebAssembly) tren chinh van ban dang mo.
 // Van ban xu ly hoan toan trong may, khong gui di dau.
-import { isFormatGroup, locate, wordSearchText, normText, pickChange } from './locate.js?v=0.10.0-1796528739';
+import { isFormatGroup, locate, wordSearchText, normText, pickChange } from './locate.js?v=0.10.1-1796529090';
 
 const $ = (id) => document.getElementById(id);
 let engine = null;          // ham [JSExport] cua loi C#
@@ -27,14 +27,14 @@ const OPT_KEY = 'thethuc-addin-options';
 function loadOptions() {
   try {
     const o = JSON.parse(localStorage.getItem(OPT_KEY) || '{}');
-    for (const k of ['optTrack', 'optSpell', 'optPages', 'optTone']) if (k in o) $(k).checked = !!o[k];
+    for (const k of ['optTrack', 'optSpell', 'optPages', 'optTone', 'optMarks']) if (k in o) $(k).checked = !!o[k];
     if ('optStandard' in o) $('optStandard').value = String(o.optStandard);
   } catch { /* khong luu duoc thi dung mac dinh */ }
 }
 function saveOptions() {
   try {
     const o = {};
-    for (const k of ['optTrack', 'optSpell', 'optPages', 'optTone']) o[k] = $(k).checked;
+    for (const k of ['optTrack', 'optSpell', 'optPages', 'optTone', 'optMarks']) o[k] = $(k).checked;
     o.optStandard = $('optStandard').value;
     localStorage.setItem(OPT_KEY, JSON.stringify(o));
   } catch { /* bo qua */ }
@@ -119,6 +119,7 @@ function runEngine(bytes, save, decisions) {
 
 async function check() {
   status('Đang kiểm tra văn bản…');
+  await removeMarks().catch(() => 0); // kiem tra tren van ban khong co ghi chu cu
   const bytes = await getDocBytes();
   report = runEngine(bytes, false, null);
   choice.clear();
@@ -322,6 +323,14 @@ async function markChanges() {
     '\nBấm "Bỏ chỉ" để xóa ghi chú. Khi bấm Sửa, ghi chú tự xóa.', 'ok');
 }
 
+/** Tu chi cho sua sau khi kiem tra (tuy chon, mac dinh bat). Giu nguyen thong bao kiem tra. */
+async function autoMark() {
+  if (!$('optMarks').checked || !canComment() || !report || !report.changes.length) return;
+  const msg = $('status').textContent;
+  await markChanges().catch(() => {});
+  status(msg + (msg ? '\n' : '') + 'Các chỗ sửa đã được chỉ bằng ghi chú ở lề phải văn bản.');
+}
+
 /** Xoa cac ghi chu do add-in them (bat dau bang "Thể Thức: "). Tra ve so ghi chu da xoa. */
 async function removeMarks() {
   if (!canComment()) return 0;
@@ -457,14 +466,15 @@ function guard(fn) {
 
 Office.onReady(async (info) => {
   loadOptions();
-  for (const id of ['optTrack', 'optSpell', 'optPages', 'optTone', 'optStandard']) {
+  for (const id of ['optTrack', 'optSpell', 'optPages', 'optTone', 'optMarks', 'optStandard']) {
     $(id).addEventListener('change', () => { saveOptions(); report = null; });
   }
+  $('optMarks').addEventListener('change', () => { if (!$('optMarks').checked) removeMarks().catch(() => {}); });
   $('btnFormat').onclick = guard(fixFormat);
   $('btnSpell').onclick = guard(fixSpelling);
   $('btnMark').onclick = guard(markChanges);
   $('btnUnmark').onclick = guard(async () => { const n = await removeMarks(); status(n ? `Đã xóa ${n} ghi chú Thể Thức.` : 'Không có ghi chú Thể Thức nào trong văn bản.', 'ok'); });
-  $('btnCheck').onclick = guard(async () => { await check(); status(''); });
+  $('btnCheck').onclick = guard(async () => { await check(); status(''); await autoMark(); });
 
   if (info.host && info.host !== Office.HostType.Word) {
     status('Add-in này chỉ dùng trong Microsoft Word.', 'err');
@@ -489,5 +499,6 @@ Office.onReady(async (info) => {
     const nErr = report.findings.filter((x) => x.level === 'error').length;
     status(`Đã kiểm tra: ${n} chỗ sửa chữ (${nSpell} chỗ chính tả, câu chữ), ${nErr} lỗi phải sửa tay. ` +
       'Xem bên dưới rồi bấm "Sửa thể thức" (sửa toàn bộ) hoặc "Sửa chính tả" (chỉ sửa chữ).');
+    await autoMark();
   })();
 });
