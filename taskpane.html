@@ -6,7 +6,7 @@
   <title>Thể Thức</title>
   <!-- Thu vien Office.js cua Microsoft (bat buoc cho add-in Word) -->
   <script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
-  <link rel="stylesheet" href="taskpane.css?v=0.9.9-1796528359" />
+  <link rel="stylesheet" href="taskpane.css?v=0.10.0-1796528602" />
 </head>
 <body>
   <header>
@@ -44,6 +44,8 @@
       <div id="docInfo" class="docinfo"></div>
       <div class="actions">
         <button id="btnCheck">Kiểm tra lại</button>
+        <button id="btnMark" title="Ghi chú ở lề phải, có đường nối tới từng chỗ sẽ sửa">Chỉ chỗ sửa</button>
+        <button id="btnUnmark" title="Xóa các ghi chú Thể Thức trong văn bản">Bỏ chỉ</button>
       </div>
       <div id="findings"></div>
       <div id="changes"></div>
@@ -53,9 +55,9 @@
   <footer>
     Tác giả: Aston (Nguyen Binh) · Hỗ trợ kỹ thuật: 0365955359<br />
     Phần mềm dùng nội bộ, cấm kinh doanh dưới mọi hình thức.<br />
-    <span id="ver">Phiên bản 0.9.9</span> · Văn bản xử lý ngay trong máy, không gửi đi đâu.
+    <span id="ver">Phiên bản 0.10.0</span> · Văn bản xử lý ngay trong máy, không gửi đi đâu.
   </footer>
 
-  <script type="module" src="taskpane.js?v=0.9.9-1796528359"></script>
+  <script type="module" src="taskpane.js?v=0.10.0-1796528602"></script>
 </body>
 </html>

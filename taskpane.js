@@ -1,6 +1,6 @@
 // Khung "The Thuc" trong Word: goi loi C# (WebAssembly) tren chinh van ban dang mo.
 // Van ban xu ly hoan toan trong may, khong gui di dau.
-import { isFormatGroup, locate, wordSearchText, normText, pickChange } from './locate.js?v=0.9.9-1796528359';
+import { isFormatGroup, locate, wordSearchText, normText, pickChange } from './locate.js?v=0.10.0-1796528602';
 
 const $ = (id) => document.getElementById(id);
 let engine = null;          // ham [JSExport] cua loi C#
@@ -20,7 +20,7 @@ function status(msg, kind = '') {
 }
 
 function busy(on) {
-  for (const id of ['btnFormat', 'btnSpell', 'btnCheck']) $(id).disabled = on || !engine;
+  for (const id of ['btnFormat', 'btnSpell', 'btnCheck', 'btnMark', 'btnUnmark']) $(id).disabled = on || !engine;
 }
 
 const OPT_KEY = 'thethuc-addin-options';
@@ -283,6 +283,59 @@ async function showInDoc(x) {
   });
 }
 
+// ------------------------------------------------------------------ chi cho sua ngay trong van ban (ghi chu o le)
+
+const MARK = 'Thể Thức: ';
+const canComment = () => Office.context.requirements.isSetSupported('WordApi', '1.4');
+
+/** Them ghi chu (comment) o le phai, co duong noi toi tung cho se sua. */
+async function markChanges() {
+  if (!canComment()) throw new Error('Word bản này chưa hỗ trợ ghi chú từ add-in. Hãy cập nhật Word.');
+  if (!report) await check();
+  await removeMarks();
+  const todo = report.changes.filter((x) => !x._done && choice.get(x.id));
+  let ok = 0;
+  await Word.run(async (context) => {
+    const paragraphs = context.document.body.paragraphs;
+    paragraphs.load('items/text');
+    await context.sync();
+    const texts = paragraphs.items.map((p) => normText(p.text));
+    const plan = [];
+    for (const x of todo) {
+      const hit = x.before.length <= 255 ? locate(texts, x) : null;
+      if (!hit) continue;
+      const ranges = paragraphs.items[hit.para].search(wordSearchText(x.before), { matchCase: true });
+      ranges.load('items');
+      plan.push({ x, hit, ranges });
+    }
+    await context.sync();
+    for (const { x, hit, ranges } of plan) {
+      const r = ranges.items[hit.occ];
+      if (!r) continue;
+      r.insertComment(`${MARK}sửa "${x.before.trim()}" → "${x.after.trim()}"\n(${x.group})`);
+      ok++;
+    }
+    await context.sync();
+  });
+  status(`Đã chỉ ${ok} chỗ sửa bằng ghi chú ở lề phải văn bản.` +
+    (ok < todo.length ? ` ${todo.length - ok} chỗ không tìm thấy vị trí.` : '') +
+    '\nBấm "Bỏ chỉ" để xóa ghi chú. Khi bấm Sửa, ghi chú tự xóa.', 'ok');
+}
+
+/** Xoa cac ghi chu do add-in them (bat dau bang "Thể Thức: "). Tra ve so ghi chu da xoa. */
+async function removeMarks() {
+  if (!canComment()) return 0;
+  let n = 0;
+  await Word.run(async (context) => {
+    const cs = context.document.body.getComments();
+    cs.load('items/content');
+    await context.sync();
+    for (const c of cs.items) if ((c.content || '').startsWith(MARK)) { c.delete(); n++; }
+    await context.sync();
+  });
+  return n;
+}
+
 // ------------------------------------------------------------------ sua chinh ta ngay trong van ban
 
 async function fixSpelling() {
@@ -293,6 +346,7 @@ async function fixSpelling() {
     return;
   }
   status(`Đang sửa ${todo.length} chỗ chính tả…`);
+  await removeMarks().catch(() => {});
   let ok = 0, miss = 0;
   await Word.run(async (context) => {
     const doc = context.document;
@@ -346,6 +400,7 @@ async function fixSpelling() {
 // ------------------------------------------------------------------ sua the thuc (giong app)
 
 async function fixFormat() {
+  await removeMarks().catch(() => 0); // bo ghi chu truoc, de ban sua khong mang ghi chu
   const bytes = report ? await getDocBytes() : await check();
   status('Đang sửa thể thức…');
   const decisions = {};
@@ -407,6 +462,8 @@ Office.onReady(async (info) => {
   }
   $('btnFormat').onclick = guard(fixFormat);
   $('btnSpell').onclick = guard(fixSpelling);
+  $('btnMark').onclick = guard(markChanges);
+  $('btnUnmark').onclick = guard(async () => { const n = await removeMarks(); status(n ? `Đã xóa ${n} ghi chú Thể Thức.` : 'Không có ghi chú Thể Thức nào trong văn bản.', 'ok'); });
   $('btnCheck').onclick = guard(async () => { await check(); status(''); });
 
   if (info.host && info.host !== Office.HostType.Word) {
