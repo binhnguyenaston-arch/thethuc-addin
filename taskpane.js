@@ -149,10 +149,11 @@ async function mapChanges() {
 let selTimer = null;
 function onSelectionChanged() {
   clearTimeout(selTimer);
-  selTimer = setTimeout(() => followSelection().catch(() => {}), 250);
+  selTimer = setTimeout(() => followSelection().catch((e) => status('DBG loi: ' + (e && e.message))), 250);
 }
 
 async function followSelection() {
+  status('DBG sel report=' + !!report + ' working=' + working);
   if (!report || working) return;
   let text = null, cursor = null;
   await Word.run(async (context) => {
@@ -171,7 +172,9 @@ async function followSelection() {
   const paras = [];
   paraTexts.forEach((t, i) => { if (t === text) paras.push(i); });
   const locs = report.changes.filter((x) => !x._done).map((x) => ({ id: x.id, para: x._para, offset: x._off, len: x.before.length }));
-  highlight(pickChange(locs, paras, cursor));
+  const pick = pickChange(locs, paras, cursor);
+  status('DBG paras=' + paras.join(',') + ' cursor=' + cursor + ' pick=' + pick + ' n=' + paraTexts.length + ' locs=' + locs.map((l) => l.para + ':' + l.offset).join(' '));
+  highlight(pick);
 }
 
 function highlight(id) {
