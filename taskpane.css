@@ -28,6 +28,37 @@ button {
 button.primary { background: var(--primary); border-color: var(--primary); color: #fff; font-weight: 600; }
 button:disabled { opacity: .5; cursor: default; }
 button.small { padding: 3px 8px; font-size: 12.5px; }
+
+/* Hang nut: 3 nut tren mot dong, nen mau nhe de nhan dien */
+.actions.toolbar { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 2px 0 10px; }
+.toolbar button {
+  display: flex; align-items: center; justify-content: center; gap: 5px; text-align: center;
+  min-height: 42px; padding: 6px 6px; border-radius: 9px; font-size: 12.5px; font-weight: 600; line-height: 1.2;
+  text-wrap: balance; letter-spacing: .1px;
+  box-shadow: 0 1px 2px rgba(16, 24, 40, .06), inset 0 1px 0 rgba(255, 255, 255, .6);
+  transition: background-color .15s, border-color .15s, box-shadow .15s, transform .05s;
+}
+.toolbar button:not(:disabled):hover { box-shadow: 0 3px 8px rgba(16, 24, 40, .12); }
+.toolbar button:not(:disabled):active { transform: translateY(1px); }
+.toolbar button.primary {
+  background: linear-gradient(180deg, #2a6fd0, #1a56ad); border-color: #174c99; color: #fff;
+  box-shadow: 0 2px 6px rgba(29, 95, 191, .3), inset 0 1px 0 rgba(255, 255, 255, .18);
+}
+.toolbar button.primary:not(:disabled):hover { background: linear-gradient(180deg, #3079dc, #1c5bb6); }
+.tone-teal   { background: #e8f5f1; border-color: #c3e4da; color: #0e6b57; }
+.tone-teal:not(:disabled):hover   { background: #daefe8; border-color: #a9d8ca; }
+.tone-gold   { background: #fcf4e3; border-color: #efdcb2; color: #85590a; }
+.tone-gold:not(:disabled):hover   { background: #f8ebcf; border-color: #e6cc92; }
+.tone-blue   { background: #edf3fc; border-color: #cddcf3; color: #1d4f9a; }
+.tone-blue:not(:disabled):hover   { background: #e0eafa; border-color: #b7cdee; }
+.tone-violet { background: #f2effb; border-color: #dad2f2; color: #553c9a; }
+.tone-violet:not(:disabled):hover { background: #e8e2f8; border-color: #c7bbec; }
+.tone-slate  { background: #f3f4f6; border-color: #dde1e6; color: #4b5563; }
+.tone-slate:not(:disabled):hover  { background: #e9ebef; border-color: #cbd1d8; }
+.toolbar .badge {
+  display: inline-block; min-width: 18px; padding: 1px 6px; border-radius: 999px;
+  background: #b7791f; color: #fff; font-size: 11px; font-weight: 700; line-height: 16px;
+}
 .hint { color: var(--muted); font-size: 11px; line-height: 1.35; margin: 0 0 8px; }
 
 details { border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px; margin-bottom: 10px; }
