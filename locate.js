@@ -94,3 +94,20 @@ export function pickChange(locs, paras, cursor) {
   }
   return best;
 }
+
+/**
+ * Gop mot cho sua nam chong len cho sua khac (cung doan chu goc).
+ * pBefore: chu goc cua cho sua truoc; pText: chu se thay cho no (da sua);
+ * xBefore/xAfter: cho sua chong len; rel: vi tri xBefore trong pBefore.
+ * Tra ve chu moi (pText da sua them xBefore → xAfter) hoac null neu khong gop duoc.
+ */
+export function mergeInto(pBefore, pText, xBefore, xAfter, rel) {
+  if (!xBefore || rel < 0 || rel + xBefore.length > pBefore.length) return null;
+  const want = pBefore.length ? rel * pText.length / pBefore.length : 0;
+  let best = -1;
+  for (let i = pText.indexOf(xBefore); i >= 0; i = pText.indexOf(xBefore, i + 1)) {
+    if (best < 0 || Math.abs(i - want) < Math.abs(best - want)) best = i;
+  }
+  if (best < 0) return null;
+  return pText.slice(0, best) + xAfter + pText.slice(best + xBefore.length);
+}

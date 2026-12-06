@@ -1,6 +1,6 @@
 // Khung "The Thuc" trong Word: goi loi C# (WebAssembly) tren chinh van ban dang mo.
 // Van ban xu ly hoan toan trong may, khong gui di dau.
-import { isFormatGroup, locate, wordSearchText, normText, pickChange } from './locate.js?v=0.10.5-1796545016';
+import { isFormatGroup, locate, wordSearchText, normText, pickChange, mergeInto } from './locate.js?v=0.10.6-1796545280';
 
 const $ = (id) => document.getElementById(id);
 let engine = null;          // ham [JSExport] cua loi C#
@@ -381,6 +381,14 @@ const fixSpelling = () => replaceChosen((x) => !isFormatGroup(x.group), 'chính 
 /** Sua chi nhung cho dang tick trong danh sach (ca chinh ta lan the thuc chu), khong doi dinh dang. */
 const fixChosen = () => replaceChosen(() => true, 'đã chọn');
 
+/** Gop cho sua x vao lan thay p (cho sua chong nhau); rel = vi tri x trong chu goc cua p. */
+function merge(p, x, rel) {
+  const t = mergeInto(p.x.before, p.text, x.before, x.after, rel);
+  if (t == null) return false;
+  p.text = t;
+  return true;
+}
+
 /** Thay chu ngay trong van ban cho cac cho dang tick (loc theo keep), mot lan Hoan tac. */
 async function replaceChosen(keep, what) {
   if (!report) await check();
@@ -412,20 +420,28 @@ async function replaceChosen(keep, what) {
     for (const x of todo) {
       const hit = x.before.length <= 255 ? locate(texts, x) : null;
       const end = hit ? hit.offset + x.before.length : 0;
-      if (!hit || taken[hit.para].some(([a, b]) => hit.offset < b && end > a)) {
+      if (!hit) { x._miss = true; miss++; continue; }
+      const over = taken[hit.para].find(([a, b]) => hit.offset < b && end > a);
+      if (over) {
+        // Cho sua chong len cho sua khac (vd "Số 5 - TTr / VP" → "Số 05-TTr/VP" roi "VP" → "VPĐU"): gop vao mot lan thay
+        const p = over[2];
+        if (merge(p, x, hit.offset - over[0])) { p.also.push(x); continue; }
         x._miss = true; miss++;
         continue;
       }
-      taken[hit.para].push([hit.offset, end]);
-      const ranges = paragraphs.items[hit.para].search(wordSearchText(x.before), { matchCase: true });
-      ranges.load('items');
-      plan.push({ x, hit, ranges });
+      const p = { x, hit, ranges: null, text: x.after, also: [] };
+      taken[hit.para].push([hit.offset, end, p]);
+      p.ranges = paragraphs.items[hit.para].search(wordSearchText(x.before), { matchCase: true });
+      p.ranges.load('items');
+      plan.push(p);
     }
     await context.sync();
     // 2) Thay chu tat ca cung luc: Word ghi thanh MOT buoc Hoan tac
-    for (const { x, hit, ranges } of plan) {
+    for (const { x, hit, ranges, text, also } of plan) {
       const r = ranges.items[hit.occ];
-      if (r) { r.insertText(x.after, 'Replace'); x._done = true; ok++; } else { x._miss = true; miss++; }
+      const all = [x, ...also];
+      if (r) { r.insertText(text, 'Replace'); all.forEach((y) => { y._done = true; }); ok += all.length; }
+      else { all.forEach((y) => { y._miss = true; }); miss += all.length; }
     }
     await context.sync();
     if (oldMode !== null) {
