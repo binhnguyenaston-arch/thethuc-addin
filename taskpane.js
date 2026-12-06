@@ -1,6 +1,6 @@
 // Khung "The Thuc" trong Word: goi loi C# (WebAssembly) tren chinh van ban dang mo.
 // Van ban xu ly hoan toan trong may, khong gui di dau.
-import { isFormatGroup, locate, wordSearchText, normText, pickChange, mergeInto } from './locate.js?v=0.10.6-1796545280';
+import { isFormatGroup, locate, wordSearchText, normText, pickChange, mergeInto } from './locate.js?v=0.10.7-1796546009';
 
 const $ = (id) => document.getElementById(id);
 let engine = null;          // ham [JSExport] cua loi C#
@@ -311,7 +311,7 @@ const markText = (x) => `${MARK}${markLabel(x)}\u000b${x.group}`;
 const isMark = (t) => (t || '').startsWith(MARK) || (t || '').startsWith(OLD_MARK);
 const INTRO = MARK + 'ⓘ THỂ THỨC – chỉ là ghi chú, KHÔNG thay đổi văn bản.\n' +
   'Mỗi ghi chú bên dưới chỉ một chỗ sẽ sửa (chữ cũ → chữ mới). ' +
-  'Bấm "Sửa thể thức" / "Sửa chính tả" hoặc "Bỏ chỉ" thì các ghi chú này tự xóa.';
+  'Khi bấm một nút Sửa hoặc "Ẩn ghi chú", các ghi chú này tự xóa.';
 const canComment = () => Office.context.requirements.isSetSupported('WordApi', '1.4');
 
 /** Them ghi chu (comment) o le phai, co duong noi toi tung cho se sua. */
@@ -348,9 +348,9 @@ async function markChanges() {
     }
     await context.sync();
   });
-  status(`Đã chỉ ${ok} chỗ sửa bằng ghi chú ở lề phải văn bản.` +
+  status(`Đã hiện ${ok} ghi chú chỗ sửa ở lề phải văn bản.` +
     (ok < todo.length ? ` ${todo.length - ok} chỗ không tìm thấy vị trí.` : '') +
-    '\nBấm "Bỏ chỉ" để xóa ghi chú. Khi bấm Sửa, ghi chú tự xóa.', 'ok');
+    '\nBấm "Ẩn ghi chú" để xóa ghi chú. Khi bấm Sửa, ghi chú tự xóa.', 'ok');
 }
 
 /** Tu chi cho sua sau khi kiem tra (tuy chon, mac dinh bat). Giu nguyen thong bao kiem tra. */
@@ -358,7 +358,7 @@ async function autoMark() {
   if (!$('optMarks').checked || !canComment() || !report || !report.changes.length) return;
   const msg = $('status').textContent;
   await markChanges().catch(() => {});
-  status(msg + (msg ? '\n' : '') + 'Các chỗ sửa đã được chỉ bằng ghi chú ở lề phải văn bản.');
+  status(msg + (msg ? '\n' : '') + 'Các chỗ sửa được hiện bằng ghi chú ở lề phải văn bản.');
 }
 
 /** Xoa cac ghi chu do add-in them (danh dau bang MARK). Tra ve so ghi chu da xoa. */
@@ -551,7 +551,7 @@ Office.onReady(async (info) => {
     const nSpell = report.changes.filter((x) => !isFormatGroup(x.group)).length;
     const nErr = report.findings.filter((x) => x.level === 'error').length;
     status(`Đã kiểm tra: ${n} chỗ sửa chữ (${nSpell} chỗ chính tả, câu chữ), ${nErr} lỗi phải sửa tay. ` +
-      'Xem bên dưới rồi bấm "Sửa thể thức" (sửa toàn bộ) hoặc "Sửa chính tả" (chỉ sửa chữ).');
+      'Xem bên dưới rồi bấm "Sửa thể thức" (sửa toàn bộ), "Sửa chính tả" (chỉ sửa chữ) hoặc "Sửa chỗ đã chọn".');
     await autoMark();
   })();
 });
