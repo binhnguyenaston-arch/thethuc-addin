@@ -153,7 +153,7 @@ function onSelectionChanged() {
 }
 
 async function followSelection() {
-  status('DBG sel report=' + !!report + ' working=' + working);
+  status('DBG reg=' + window._selReg + ' sel report=' + !!report + ' working=' + working);
   if (!report || working) return;
   let text = null, cursor = null;
   await Word.run(async (context) => {
@@ -426,10 +426,11 @@ Office.onReady(async (info) => {
   }
   busy(false);
   // Bam vao cho nao trong van ban: khung chi ra cho sua o do
-  Office.context.document.addHandlerAsync(Office.EventType.DocumentSelectionChanged, onSelectionChanged);
+  Office.context.document.addHandlerAsync(Office.EventType.DocumentSelectionChanged, onSelectionChanged, (r) => { window._selReg = r.status + ' ' + (r.error ? r.error.message : ''); });
   // Mo tu nut Thể Thức tren ribbon: kiem tra ngay de xem truoc
   await guard(async () => {
     await check();
+    setTimeout(() => status('DBG reg=' + window._selReg), 3000);
     const n = report.changes.length;
     const nSpell = report.changes.filter((x) => !isFormatGroup(x.group)).length;
     const nErr = report.findings.filter((x) => x.level === 'error').length;
