@@ -1,6 +1,6 @@
 // Khung "The Thuc" trong Word: goi loi C# (WebAssembly) tren chinh van ban dang mo.
 // Van ban xu ly hoan toan trong may, khong gui di dau.
-import { isFormatGroup, locate, wordSearchText, normText, pickChange } from './locate.js';
+import { isFormatGroup, locate, wordSearchText, normText, pickChange } from './locate.js?v=0.9.9';
 
 const $ = (id) => document.getElementById(id);
 let engine = null;          // ham [JSExport] cua loi C#
@@ -52,8 +52,13 @@ function opts() {
 // ------------------------------------------------------------------ nap loi C#
 
 async function loadEngine() {
-  const { dotnet } = await import('./engine/dotnet.js');
-  const rt = await dotnet.create();
+  // Them ?v=<phien ban> vao moi file cua bo sua: Word khong lay nham file cu trong bo nho dem
+  const v = new URL(import.meta.url).searchParams.get('v');
+  const tag = (u) => (v ? u + (u.includes('?') ? '&' : '?') + 'v=' + v : u);
+  const { dotnet } = await import(tag('./engine/dotnet.js'));
+  const rt = await dotnet
+    .withResourceLoader((type, name, defaultUri) => tag(defaultUri))
+    .create();
   const exp = await rt.getAssemblyExports(rt.getConfig().mainAssemblyName);
   engine = exp.TheThuc.WordAddin.Engine;
   const sel = $('optStandard');
