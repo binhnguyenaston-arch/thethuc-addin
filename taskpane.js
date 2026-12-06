@@ -1,6 +1,6 @@
 // Khung "The Thuc" trong Word: goi loi C# (WebAssembly) tren chinh van ban dang mo.
 // Van ban xu ly hoan toan trong may, khong gui di dau.
-import { isFormatGroup, locate, wordSearchText, normText, pickChange } from './locate.js?v=0.10.4-1796543739';
+import { isFormatGroup, locate, wordSearchText, normText, pickChange } from './locate.js?v=0.10.4-1796543862';
 
 const $ = (id) => document.getElementById(id);
 let engine = null;          // ham [JSExport] cua loi C#
@@ -342,6 +342,7 @@ async function markChanges() {
 
 /** Bam vao mot ghi chu (mui ten) trong van ban: khung chi ra dong sua tuong ung. */
 async function onCommentSelected(ev) {
+  status('DBG comment ' + JSON.stringify(ev && ev.commentDetails));
   if (!report || working) return;
   const id = ev && ev.commentDetails && ev.commentDetails[0] && ev.commentDetails[0].id;
   if (!id) return;
@@ -540,7 +541,7 @@ Office.onReady(async (info) => {
   // Bam vao cho nao trong van ban: khung chi ra cho sua o do
   Office.context.document.addHandlerAsync(Office.EventType.DocumentSelectionChanged, onSelectionChanged);
   // Bam vao ghi chu (mui ten) o le phai: khung chi ra dong sua do
-  watchComments().catch(() => {});
+  watchComments().then(() => { window._dbg = 'reg ok'; }).catch((e) => { window._dbg = 'reg loi: ' + (e && e.message); });
   // Mo tu nut Thể Thức tren ribbon: kiem tra ngay de xem truoc
   await guard(async () => {
     await check();
@@ -550,5 +551,6 @@ Office.onReady(async (info) => {
     status(`Đã kiểm tra: ${n} chỗ sửa chữ (${nSpell} chỗ chính tả, câu chữ), ${nErr} lỗi phải sửa tay. ` +
       'Xem bên dưới rồi bấm "Sửa thể thức" (sửa toàn bộ) hoặc "Sửa chính tả" (chỉ sửa chữ).');
     await autoMark();
+    setTimeout(() => status('DBG ' + window._dbg + ' 1.4=' + Office.context.requirements.isSetSupported('WordApi', '1.4') + ' 1.5=' + Office.context.requirements.isSetSupported('WordApi', '1.5')), 2000);
   })();
 });
