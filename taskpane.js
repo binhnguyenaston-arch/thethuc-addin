@@ -1,6 +1,6 @@
 // Khung "The Thuc" trong Word: goi loi C# (WebAssembly) tren chinh van ban dang mo.
 // Van ban xu ly hoan toan trong may, khong gui di dau.
-import { isFormatGroup, locate, wordSearchText, normText, pickChange } from './locate.js?v=0.9.9-1796528119';
+import { isFormatGroup, locate, wordSearchText, normText, pickChange } from './locate.js?v=0.9.9-1796528278';
 
 const $ = (id) => document.getElementById(id);
 let engine = null;          // ham [JSExport] cua loi C#
@@ -149,11 +149,10 @@ async function mapChanges() {
 let selTimer = null;
 function onSelectionChanged() {
   clearTimeout(selTimer);
-  selTimer = setTimeout(() => followSelection().catch((e) => status('DBG loi: ' + (e && e.message))), 250);
+  selTimer = setTimeout(() => followSelection().catch(() => {}), 250);
 }
 
 async function followSelection() {
-  status('DBG reg=' + window._selReg + ' sel report=' + !!report + ' working=' + working);
   if (!report || working) return;
   let text = null, cursor = null;
   await Word.run(async (context) => {
@@ -172,9 +171,7 @@ async function followSelection() {
   const paras = [];
   paraTexts.forEach((t, i) => { if (t === text) paras.push(i); });
   const locs = report.changes.filter((x) => !x._done).map((x) => ({ id: x.id, para: x._para, offset: x._off, len: x.before.length }));
-  const pick = pickChange(locs, paras, cursor);
-  status('DBG paras=' + paras.join(',') + ' cursor=' + cursor + ' pick=' + pick + ' n=' + paraTexts.length + ' locs=' + locs.map((l) => l.para + ':' + l.offset).join(' '));
-  highlight(pick);
+  highlight(pickChange(locs, paras, cursor));
 }
 
 function highlight(id) {
@@ -426,11 +423,10 @@ Office.onReady(async (info) => {
   }
   busy(false);
   // Bam vao cho nao trong van ban: khung chi ra cho sua o do
-  Office.context.document.addHandlerAsync(Office.EventType.DocumentSelectionChanged, onSelectionChanged, (r) => { window._selReg = r.status + ' ' + (r.error ? r.error.message : ''); });
+  Office.context.document.addHandlerAsync(Office.EventType.DocumentSelectionChanged, onSelectionChanged);
   // Mo tu nut Thể Thức tren ribbon: kiem tra ngay de xem truoc
   await guard(async () => {
     await check();
-    setTimeout(() => status('DBG reg=' + window._selReg), 3000);
     const n = report.changes.length;
     const nSpell = report.changes.filter((x) => !isFormatGroup(x.group)).length;
     const nErr = report.findings.filter((x) => x.level === 'error').length;
