@@ -1,11 +1,14 @@
 // Khung "The Thuc" trong Word: goi loi C# (WebAssembly) tren chinh van ban dang mo.
 // Van ban xu ly hoan toan trong may, khong gui di dau.
-import { isFormatGroup, locate, wordSearchText, normText } from './locate.js';
+import { isFormatGroup, locate, wordSearchText, normText, pickChange } from './locate.js';
 
 const $ = (id) => document.getElementById(id);
 let engine = null;          // ham [JSExport] cua loi C#
 let report = null;          // ket qua Kiem tra gan nhat
 const choice = new Map();   // id cho sua -> co ap dung khong (nguoi dung chon)
+const rowById = new Map();  // id cho sua -> dong trong khung
+let paraTexts = [];         // chu cac doan luc tim vi tri cho sua
+let working = false;        // dang sua: bo qua su kien bam trong van ban
 
 // ------------------------------------------------------------------ trang thai
 
@@ -116,7 +119,62 @@ async function check() {
   choice.clear();
   for (const c of report.changes) choice.set(c.id, c.defaultOn);
   render();
+  await mapChanges().catch(() => {});
   return bytes;
+}
+
+/** Tim vi tri tung cho sua trong van ban (de bam vao van ban thi khung chi ra dung cho sua). */
+async function mapChanges() {
+  if (!report) return;
+  await Word.run(async (context) => {
+    const ps = context.document.body.paragraphs;
+    ps.load('items/text');
+    await context.sync();
+    paraTexts = ps.items.map((p) => normText(p.text));
+  });
+  for (const x of report.changes) {
+    const hit = x._done ? null : locate(paraTexts, x);
+    x._para = hit ? hit.para : null;
+    x._off = hit ? hit.offset : 0;
+  }
+}
+
+// ------------------------------------------------------------------ bam trong van ban -> chi ra cho sua trong khung
+
+let selTimer = null;
+function onSelectionChanged() {
+  clearTimeout(selTimer);
+  selTimer = setTimeout(() => followSelection().catch(() => {}), 250);
+}
+
+async function followSelection() {
+  if (!report || working) return;
+  let text = null, cursor = null;
+  await Word.run(async (context) => {
+    const sel = context.document.getSelection();
+    const para = sel.paragraphs.getFirst();
+    para.load('text');
+    let pre = null;
+    if (Office.context.requirements.isSetSupported('WordApi', '1.3')) {
+      pre = para.getRange('Start').expandTo(sel.getRange('Start'));
+      pre.load('text');
+    }
+    await context.sync();
+    text = normText(para.text);
+    if (pre) cursor = normText(pre.text).length;
+  });
+  const paras = [];
+  paraTexts.forEach((t, i) => { if (t === text) paras.push(i); });
+  const locs = report.changes.filter((x) => !x._done).map((x) => ({ id: x.id, para: x._para, offset: x._off, len: x.before.length }));
+  highlight(pickChange(locs, paras, cursor));
+}
+
+function highlight(id) {
+  for (const r of document.querySelectorAll('.change.active')) r.classList.remove('active');
+  const row = id == null ? null : rowById.get(id);
+  if (!row) return;
+  row.classList.add('active');
+  row.scrollIntoView({ block: 'center', behavior: 'smooth' });
 }
 
 function el(tag, cls, text) {
@@ -151,6 +209,7 @@ function render() {
 
   const c = $('changes');
   c.replaceChildren();
+  rowById.clear();
   const spell = report.changes.filter((x) => !isFormatGroup(x.group));
   const fmt = report.changes.filter((x) => isFormatGroup(x.group));
   renderChanges(c, 'Chính tả, câu chữ', spell);
@@ -189,6 +248,7 @@ function renderChanges(host, title, list) {
     txt.append(el('span', 'ctx', x.contextBefore), el('del', null, x.before), el('ins', null, x.after), el('span', 'ctx', x.contextAfter));
     txt.onclick = () => showInDoc(x).catch(() => {});
     row.append(cb, txt);
+    rowById.set(x.id, row);
     host.appendChild(row);
   }
 }
@@ -271,6 +331,7 @@ async function fixSpelling() {
     }
   });
   render();
+  await mapChanges().catch(() => {});
   status(`Đã sửa ${ok} chỗ chính tả ngay trong văn bản` +
     (opts().track ? ' (có đánh dấu Track Changes)' : '') + '.' +
     (miss ? `\n${miss} chỗ không tìm thấy (đánh dấu đỏ bên dưới) – dùng "Sửa thể thức" để sửa đủ.` : '') +
@@ -322,11 +383,13 @@ async function fixFormat() {
 function guard(fn) {
   return async () => {
     busy(true);
+    working = true;
     try {
       await fn();
     } catch (e) {
       status('Có lỗi: ' + (e && e.message ? e.message : e) + '\nLiên hệ hỗ trợ kỹ thuật: 0365955359.', 'err');
     } finally {
+      working = false;
       busy(false);
     }
   };
@@ -354,6 +417,8 @@ Office.onReady(async (info) => {
     return;
   }
   busy(false);
+  // Bam vao cho nao trong van ban: khung chi ra cho sua o do
+  Office.context.document.addHandlerAsync(Office.EventType.DocumentSelectionChanged, onSelectionChanged);
   // Mo tu nut Thể Thức tren ribbon: kiem tra ngay de xem truoc
   await guard(async () => {
     await check();

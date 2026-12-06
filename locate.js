@@ -78,3 +78,19 @@ export function applyToText(text, offset, before, after) {
 export function wordSearchText(s) {
   return s.replace(/\^/g, '^^');
 }
+
+/**
+ * Cho sua ung voi vi tri con tro trong van ban.
+ * locs: [{id, para, offset, len}] (vi tri cac cho sua da tim duoc); paras: cac chi so doan co the la doan dang bam;
+ * cursor: vi tri con tro trong doan (null = khong biet). Tra ve id cho sua gan nhat, hoac null.
+ */
+export function pickChange(locs, paras, cursor) {
+  let best = null, bestDist = Infinity;
+  for (const l of locs) {
+    if (l.para == null || !paras.includes(l.para)) continue;
+    const end = l.offset + l.len;
+    const dist = cursor == null ? l.offset : cursor < l.offset ? l.offset - cursor : cursor > end ? cursor - end : 0;
+    if (dist < bestDist) { best = l.id; bestDist = dist; }
+  }
+  return best;
+}

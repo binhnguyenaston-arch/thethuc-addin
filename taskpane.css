@@ -59,3 +59,4 @@ h2 .count { font-weight: 400; color: var(--muted); }
 .change.unsure .txt::after { content: " (chưa chắc)"; color: var(--orange); font-size: 12px; }
 .change.done { opacity: .55; }
 .change.miss .txt::after { content: " – không tìm thấy trong văn bản"; color: var(--red); font-size: 12px; }
+.change.active { background: #fff6d6; outline: 2px solid #f2c94c; border-radius: 4px; }
