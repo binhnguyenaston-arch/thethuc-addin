@@ -14,11 +14,11 @@ body {
   margin: 0; font: 14px/1.45 "Segoe UI", -apple-system, "Helvetica Neue", Arial, sans-serif;
   color: var(--text); background: var(--bg); display: flex; flex-direction: column; min-height: 100vh;
 }
-header { display: flex; gap: 10px; align-items: center; padding: 12px 14px; border-bottom: 1px solid var(--line); }
-header h1 { margin: 0; font-size: 17px; }
-header .sub { color: var(--muted); font-size: 12px; }
-main { padding: 12px 14px; flex: 1; }
-footer { padding: 10px 14px; border-top: 1px solid var(--line); color: var(--muted); font-size: 11.5px; }
+header { display: flex; gap: 8px; align-items: center; padding: 8px 12px; border-bottom: 1px solid var(--line); }
+header h1 { margin: 0; font-size: 15px; }
+header .sub { color: var(--muted); font-size: 11px; }
+main { padding: 10px 12px; flex: 1; }
+footer { padding: 5px 12px; border-top: 1px solid var(--line); color: var(--muted); font-size: 10px; line-height: 1.35; }
 
 .actions { display: flex; gap: 8px; flex-wrap: wrap; margin: 4px 0 8px; }
 button {
@@ -28,7 +28,7 @@ button {
 button.primary { background: var(--primary); border-color: var(--primary); color: #fff; font-weight: 600; }
 button:disabled { opacity: .5; cursor: default; }
 button.small { padding: 3px 8px; font-size: 12.5px; }
-.hint { color: var(--muted); font-size: 12.5px; margin: 0 0 10px; }
+.hint { color: var(--muted); font-size: 11px; line-height: 1.35; margin: 0 0 8px; }
 
 details { border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px; margin-bottom: 10px; }
 details summary { cursor: pointer; font-weight: 600; }
@@ -40,7 +40,7 @@ label.check { display: flex; gap: 6px; align-items: flex-start; margin: 6px 0; }
 .status.ok { background: #e7f4e8; color: var(--green); }
 .status.err { background: #fdecea; color: var(--red); }
 
-.docinfo { font-weight: 600; margin-bottom: 6px; }
+.docinfo { font-weight: 600; font-size: 12px; line-height: 1.35; margin-bottom: 6px; }
 h2 { font-size: 14px; margin: 14px 0 6px; display: flex; justify-content: space-between; align-items: center; gap: 6px; }
 h2 .count { font-weight: 400; color: var(--muted); }
 .finding { padding: 6px 8px; border-left: 3px solid var(--line); margin: 4px 0; background: #fafbfc; font-size: 13px; }
