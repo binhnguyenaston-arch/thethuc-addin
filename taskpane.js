@@ -1,13 +1,12 @@
 // Khung "The Thuc" trong Word: goi loi C# (WebAssembly) tren chinh van ban dang mo.
 // Van ban xu ly hoan toan trong may, khong gui di dau.
-import { isFormatGroup, locate, wordSearchText, normText, pickChange } from './locate.js?v=0.10.4-1796544028';
+import { isFormatGroup, locate, wordSearchText, normText, pickChange } from './locate.js?v=0.10.4-1796544123';
 
 const $ = (id) => document.getElementById(id);
 let engine = null;          // ham [JSExport] cua loi C#
 let report = null;          // ket qua Kiem tra gan nhat
 const choice = new Map();   // id cho sua -> co ap dung khong (nguoi dung chon)
 const rowById = new Map();  // id cho sua -> dong trong khung
-const markById = new Map(); // id ghi chu Word -> id cho sua
 let paraTexts = [];         // chu cac doan luc tim vi tri cho sua
 let working = false;        // dang sua: bo qua su kien bam trong van ban
 
@@ -168,9 +167,16 @@ async function followSelection() {
     }
     await context.sync();
     text = normText(para.text);
-    status('DBG sel: [' + text.slice(0, 60) + ']');
     if (pre) cursor = normText(pre.text).length;
   });
+  // Bam vao ghi chu (mui ten) o le phai: con tro nam trong ghi chu, chu bat dau bang MARK
+  if (text.startsWith(MARK)) {
+    const t = text.slice(MARK.length);
+    const x = report.changes.find((y) => !y._done && t.startsWith(markLabel(y) + ' ' + normText(y.group))) ||
+      report.changes.find((y) => !y._done && t.startsWith(markLabel(y)));
+    highlight(x ? x.id : null);
+    return;
+  }
   const paras = [];
   paraTexts.forEach((t, i) => { if (t === text) paras.push(i); });
   const locs = report.changes.filter((x) => !x._done).map((x) => ({ id: x.id, para: x._para, offset: x._off, len: x.before.length }));
@@ -291,6 +297,9 @@ async function showInDoc(x) {
 // Ghi chu cua add-in bat dau bang ky tu an (khong hien) de nhan ra khi xoa; ban cu bat dau bang "Thể Thức: "
 const MARK = '\u200B';
 const OLD_MARK = 'Thể Thức: ';
+/** Noi dung ghi chu cua mot cho sua: mot doan (xuong dong mem) de bam cho nao trong ghi chu cung nhan ra. */
+const markLabel = (x) => `${x.before.trim() || '(trống)'} → ${x.after.trim() || '(bỏ)'}`;
+const markText = (x) => `${MARK}${markLabel(x)}\u000b${x.group}`;
 const isMark = (t) => (t || '').startsWith(MARK) || (t || '').startsWith(OLD_MARK);
 const INTRO = MARK + 'ⓘ THỂ THỨC – chỉ là ghi chú, KHÔNG thay đổi văn bản.\n' +
   'Mỗi ghi chú bên dưới chỉ một chỗ sẽ sửa (chữ cũ → chữ mới). ' +
@@ -323,54 +332,17 @@ async function markChanges() {
     words.load('items');
     await context.sync();
     if (plan.length) (words.items[0] || first.getRange()).insertComment(INTRO);
-    const made = [];
     for (const { x, hit, ranges } of plan) {
       const r = ranges.items[hit.occ];
       if (!r) continue;
-      const c = r.insertComment(`${MARK}${x.before.trim() || '(trống)'} → ${x.after.trim() || '(bỏ)'}\n${x.group}`);
-      c.load('id');
-      made.push({ c, x });
+      r.insertComment(markText(x));
       ok++;
     }
     await context.sync();
-    markById.clear();
-    for (const { c, x } of made) markById.set(c.id, x.id);
   });
   status(`Đã chỉ ${ok} chỗ sửa bằng ghi chú ở lề phải văn bản.` +
     (ok < todo.length ? ` ${todo.length - ok} chỗ không tìm thấy vị trí.` : '') +
     '\nBấm "Bỏ chỉ" để xóa ghi chú. Khi bấm Sửa, ghi chú tự xóa.', 'ok');
-}
-
-/** Bam vao mot ghi chu (mui ten) trong van ban: khung chi ra dong sua tuong ung. */
-async function onCommentSelected(ev) {
-  status('DBG comment ' + JSON.stringify(ev && ev.commentDetails));
-  if (!report || working) return;
-  const id = ev && ev.commentDetails && ev.commentDetails[0] && ev.commentDetails[0].id;
-  if (!id) return;
-  let changeId = markById.get(id);
-  if (changeId == null) {
-    // Khung vua mo lai (mat bang id): doi chieu theo noi dung ghi chu "chu cu → chu moi"
-    let text = '';
-    await Word.run(async (context) => {
-      const c = context.document.getCommentById ? context.document.getCommentById(id) : null;
-      if (!c) return;
-      c.load('content');
-      await context.sync();
-      text = c.content || '';
-    });
-    const head = text.replace(MARK, '').split('\n')[0];
-    const x = report.changes.find((y) => head === `${y.before.trim() || '(trống)'} → ${y.after.trim() || '(bỏ)'}`);
-    changeId = x ? x.id : null;
-  }
-  highlight(changeId);
-}
-
-async function watchComments() {
-  if (!canComment()) return;
-  await Word.run(async (context) => {
-    context.document.body.onCommentSelected.add(onCommentSelected);
-    await context.sync();
-  });
 }
 
 /** Tu chi cho sua sau khi kiem tra (tuy chon, mac dinh bat). Giu nguyen thong bao kiem tra. */
@@ -541,8 +513,6 @@ Office.onReady(async (info) => {
   busy(false);
   // Bam vao cho nao trong van ban: khung chi ra cho sua o do
   Office.context.document.addHandlerAsync(Office.EventType.DocumentSelectionChanged, onSelectionChanged);
-  // Bam vao ghi chu (mui ten) o le phai: khung chi ra dong sua do
-  watchComments().then(() => { window._dbg = 'reg ok'; }).catch((e) => { window._dbg = 'reg loi: ' + (e && e.message); });
   // Mo tu nut Thể Thức tren ribbon: kiem tra ngay de xem truoc
   await guard(async () => {
     await check();
@@ -552,6 +522,5 @@ Office.onReady(async (info) => {
     status(`Đã kiểm tra: ${n} chỗ sửa chữ (${nSpell} chỗ chính tả, câu chữ), ${nErr} lỗi phải sửa tay. ` +
       'Xem bên dưới rồi bấm "Sửa thể thức" (sửa toàn bộ) hoặc "Sửa chính tả" (chỉ sửa chữ).');
     await autoMark();
-    setTimeout(() => status('DBG ' + window._dbg + ' 1.4=' + Office.context.requirements.isSetSupported('WordApi', '1.4') + ' 1.5=' + Office.context.requirements.isSetSupported('WordApi', '1.5')), 2000);
   })();
 });
