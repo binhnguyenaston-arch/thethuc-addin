@@ -6,7 +6,7 @@
   <title>Thể Thức</title>
   <!-- Thu vien Office.js cua Microsoft (bat buoc cho add-in Word) -->
   <script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
-  <link rel="stylesheet" href="taskpane.css?v=0.10.4-1796544439" />
+  <link rel="stylesheet" href="taskpane.css?v=0.10.5-1796545016" />
 </head>
 <body>
   <header>
@@ -21,10 +21,11 @@
     <div class="actions">
       <button id="btnFormat" class="primary" disabled>Sửa thể thức</button>
       <button id="btnSpell" disabled>Sửa chính tả</button>
+      <button id="btnChosen" disabled title="Chỉ sửa các chỗ đang được tick trong danh sách bên dưới">Sửa chỗ đã chọn</button>
     </div>
     <p class="hint" id="modeHint">
       <b>Sửa thể thức</b>: sửa lề, phông, tiêu đề, số ký hiệu, chữ ký… và chính tả giống app, ngay trên văn bản đang mở.<br />
-      <b>Sửa chính tả</b>: chỉ sửa các chữ sai, không đổi định dạng.<br />Bấm vào chữ trong văn bản: khung chỉ ra chỗ sửa ở đó.<br />Không ưng thì bấm Hoàn tác (Ctrl+Z / Cmd+Z).
+      <b>Sửa chính tả</b>: chỉ sửa các chữ sai, không đổi định dạng.<br /><b>Sửa chỗ đã chọn</b>: chỉ sửa những chỗ đang tick trong danh sách (bỏ tick chỗ nào thì giữ nguyên chỗ đó), không đổi định dạng.<br />Bấm vào chữ trong văn bản: khung chỉ ra chỗ sửa ở đó.<br />Không ưng thì bấm Hoàn tác (Ctrl+Z / Cmd+Z).
     </p>
 
     <details id="optBox">
@@ -56,9 +57,9 @@
   <footer>
     Tác giả: Aston (Nguyen Binh) · Hỗ trợ kỹ thuật: 0365955359<br />
     Phần mềm dùng nội bộ, cấm kinh doanh dưới mọi hình thức.<br />
-    <span id="ver">Phiên bản 0.10.4</span> · Văn bản xử lý ngay trong máy, không gửi đi đâu.
+    <span id="ver">Phiên bản 0.10.5</span> · Văn bản xử lý ngay trong máy, không gửi đi đâu.
   </footer>
 
-  <script type="module" src="taskpane.js?v=0.10.4-1796544439"></script>
+  <script type="module" src="taskpane.js?v=0.10.5-1796545016"></script>
 </body>
 </html>

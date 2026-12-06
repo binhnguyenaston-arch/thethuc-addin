@@ -1,6 +1,6 @@
 // Khung "The Thuc" trong Word: goi loi C# (WebAssembly) tren chinh van ban dang mo.
 // Van ban xu ly hoan toan trong may, khong gui di dau.
-import { isFormatGroup, locate, wordSearchText, normText, pickChange } from './locate.js?v=0.10.4-1796544439';
+import { isFormatGroup, locate, wordSearchText, normText, pickChange } from './locate.js?v=0.10.5-1796545016';
 
 const $ = (id) => document.getElementById(id);
 let engine = null;          // ham [JSExport] cua loi C#
@@ -20,7 +20,7 @@ function status(msg, kind = '') {
 }
 
 function busy(on) {
-  for (const id of ['btnFormat', 'btnSpell', 'btnCheck', 'btnMark', 'btnUnmark']) $(id).disabled = on || !engine;
+  for (const id of ['btnFormat', 'btnSpell', 'btnChosen', 'btnCheck', 'btnMark', 'btnUnmark']) $(id).disabled = on || !engine;
 }
 
 const OPT_KEY = 'thethuc-addin-options';
@@ -230,6 +230,13 @@ function render() {
   renderChanges(c, 'Chính tả, câu chữ', spell);
   renderChanges(c, 'Thể thức (số ký hiệu, ngày, trích yếu, dấu câu…)', fmt);
   if (!report.changes.length) c.appendChild(el('p', 'hint', 'Không có chữ nào cần sửa. Bấm "Sửa thể thức" để chuẩn hóa lề, phông, tiêu đề, chữ ký.'));
+  chosenCount();
+}
+
+/** Ghi so cho dang tick len nut "Sua cho da chon". */
+function chosenCount() {
+  const n = report ? report.changes.filter((x) => !x._done && choice.get(x.id)).length : 0;
+  $('btnChosen').textContent = n ? `Sửa ${n} chỗ đã chọn` : 'Sửa chỗ đã chọn';
 }
 
 function renderChanges(host, title, list) {
@@ -256,7 +263,7 @@ function renderChanges(host, title, list) {
     cb.type = 'checkbox';
     cb.checked = !!choice.get(x.id);
     cb.disabled = !!x._done;
-    cb.onchange = () => choice.set(x.id, cb.checked);
+    cb.onchange = () => { choice.set(x.id, cb.checked); chosenCount(); };
     cb.title = 'Bỏ chọn = giữ nguyên chữ cũ';
     const txt = el('div', 'txt');
     txt.title = 'Bấm để xem chỗ này trong văn bản';
@@ -370,14 +377,19 @@ async function removeMarks() {
 
 // ------------------------------------------------------------------ sua chinh ta ngay trong van ban
 
-async function fixSpelling() {
+const fixSpelling = () => replaceChosen((x) => !isFormatGroup(x.group), 'chính tả');
+/** Sua chi nhung cho dang tick trong danh sach (ca chinh ta lan the thuc chu), khong doi dinh dang. */
+const fixChosen = () => replaceChosen(() => true, 'đã chọn');
+
+/** Thay chu ngay trong van ban cho cac cho dang tick (loc theo keep), mot lan Hoan tac. */
+async function replaceChosen(keep, what) {
   if (!report) await check();
-  const todo = report.changes.filter((x) => !isFormatGroup(x.group) && choice.get(x.id) && !x._done);
+  const todo = report.changes.filter((x) => keep(x) && choice.get(x.id) && !x._done);
   if (!todo.length) {
-    status('Không có chỗ chính tả nào được chọn để sửa.', 'ok');
+    status(`Không có chỗ ${what} nào được chọn để sửa. Tick vào ô trước chỗ muốn sửa rồi bấm lại.`, 'ok');
     return;
   }
-  status(`Đang sửa ${todo.length} chỗ chính tả…`);
+  status(`Đang sửa ${todo.length} chỗ ${what}…`);
   await removeMarks().catch(() => {});
   let ok = 0, miss = 0;
   await Word.run(async (context) => {
@@ -423,7 +435,7 @@ async function fixSpelling() {
   });
   render();
   await mapChanges().catch(() => {});
-  status(`Đã sửa ${ok} chỗ chính tả ngay trong văn bản` +
+  status(`Đã sửa ${ok} chỗ ${what} ngay trong văn bản` +
     (opts().track ? ' (có đánh dấu Track Changes)' : '') + '.' +
     (miss ? `\n${miss} chỗ không tìm thấy (đánh dấu đỏ bên dưới) – dùng "Sửa thể thức" để sửa đủ.` : '') +
     '\nKhông ưng thì bấm Hoàn tác (Ctrl+Z / Cmd+Z) trong Word.', miss ? '' : 'ok');
@@ -465,6 +477,7 @@ async function fixFormat() {
   });
   report = null;
   $('result').hidden = true;
+  chosenCount();
   status(`Đã sửa thể thức ngay trên văn bản đang mở (${applied} chỗ sửa chữ` +
     (opts().track ? ', có đánh dấu Track Changes' : '') + ').\n' +
     'Không ưng thì bấm Hoàn tác (Ctrl+Z / Cmd+Z) trong Word. Nhớ bấm Lưu khi xong.', 'ok');
@@ -495,6 +508,7 @@ Office.onReady(async (info) => {
   $('optMarks').addEventListener('change', () => { if (!$('optMarks').checked) removeMarks().catch(() => {}); });
   $('btnFormat').onclick = guard(fixFormat);
   $('btnSpell').onclick = guard(fixSpelling);
+  $('btnChosen').onclick = guard(fixChosen);
   $('btnMark').onclick = guard(markChanges);
   $('btnUnmark').onclick = guard(async () => { const n = await removeMarks(); status(n ? `Đã xóa ${n} ghi chú Thể Thức.` : 'Không có ghi chú Thể Thức nào trong văn bản.', 'ok'); });
   $('btnCheck').onclick = guard(async () => { await check(); status(''); await autoMark(); });
