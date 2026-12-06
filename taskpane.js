@@ -1,6 +1,6 @@
 // Khung "The Thuc" trong Word: goi loi C# (WebAssembly) tren chinh van ban dang mo.
 // Van ban xu ly hoan toan trong may, khong gui di dau.
-import { isFormatGroup, locate, wordSearchText, normText, pickChange } from './locate.js?v=0.10.1-1796529261';
+import { isFormatGroup, locate, wordSearchText, normText, pickChange } from './locate.js?v=0.10.2-1796529841';
 
 const $ = (id) => document.getElementById(id);
 let engine = null;          // ham [JSExport] cua loi C#
@@ -286,7 +286,13 @@ async function showInDoc(x) {
 
 // ------------------------------------------------------------------ chi cho sua ngay trong van ban (ghi chu o le)
 
-const MARK = 'Thể Thức: ';
+// Ghi chu cua add-in bat dau bang ky tu an (khong hien) de nhan ra khi xoa; ban cu bat dau bang "Thể Thức: "
+const MARK = '\u200B';
+const OLD_MARK = 'Thể Thức: ';
+const isMark = (t) => (t || '').startsWith(MARK) || (t || '').startsWith(OLD_MARK);
+const INTRO = MARK + 'ⓘ THỂ THỨC – chỉ là ghi chú, KHÔNG thay đổi văn bản.\n' +
+  'Mỗi ghi chú bên dưới chỉ một chỗ sẽ sửa (chữ cũ → chữ mới). ' +
+  'Bấm "Sửa thể thức" / "Sửa chính tả" hoặc "Bỏ chỉ" thì các ghi chú này tự xóa.';
 const canComment = () => Office.context.requirements.isSetSupported('WordApi', '1.4');
 
 /** Them ghi chu (comment) o le phai, co duong noi toi tung cho se sua. */
@@ -309,11 +315,16 @@ async function markChanges() {
       ranges.load('items');
       plan.push({ x, hit, ranges });
     }
+    // Ghi chu dau tien (tren cung le phai) gan vao chu dau van ban: giai thich day chi la ghi chu
+    const first = paragraphs.items.find((p) => p.text.trim()) || paragraphs.items[0];
+    const words = first.getTextRanges([' '], true);
+    words.load('items');
     await context.sync();
+    if (plan.length) (words.items[0] || first.getRange()).insertComment(INTRO);
     for (const { x, hit, ranges } of plan) {
       const r = ranges.items[hit.occ];
       if (!r) continue;
-      r.insertComment(`${MARK}sửa "${x.before.trim()}" → "${x.after.trim()}"\n(${x.group})`);
+      r.insertComment(`${MARK}${x.before.trim() || '(trống)'} → ${x.after.trim() || '(bỏ)'}\n${x.group}`);
       ok++;
     }
     await context.sync();
@@ -331,7 +342,7 @@ async function autoMark() {
   status(msg + (msg ? '\n' : '') + 'Các chỗ sửa đã được chỉ bằng ghi chú ở lề phải văn bản.');
 }
 
-/** Xoa cac ghi chu do add-in them (bat dau bang "Thể Thức: "). Tra ve so ghi chu da xoa. */
+/** Xoa cac ghi chu do add-in them (danh dau bang MARK). Tra ve so ghi chu da xoa. */
 async function removeMarks() {
   if (!canComment()) return 0;
   let n = 0;
@@ -339,7 +350,7 @@ async function removeMarks() {
     const cs = context.document.body.getComments();
     cs.load('items/content');
     await context.sync();
-    for (const c of cs.items) if ((c.content || '').startsWith(MARK)) { c.delete(); n++; }
+    for (const c of cs.items) if (isMark(c.content)) { c.delete(); n++; }
     await context.sync();
   });
   return n;
