@@ -1,6 +1,6 @@
 // Khung "The Thuc" trong Word: goi loi C# (WebAssembly) tren chinh van ban dang mo.
 // Van ban xu ly hoan toan trong may, khong gui di dau.
-import { isFormatGroup, locate, wordSearchText, normText, pickChange } from './locate.js?v=0.10.4-1796544123';
+import { isFormatGroup, locate, wordSearchText, normText, pickChange } from './locate.js?v=0.10.4-1796544236';
 
 const $ = (id) => document.getElementById(id);
 let engine = null;          // ham [JSExport] cua loi C#
@@ -170,8 +170,9 @@ async function followSelection() {
     if (pre) cursor = normText(pre.text).length;
   });
   // Bam vao ghi chu (mui ten) o le phai: con tro nam trong ghi chu, chu bat dau bang MARK
-  if (text.startsWith(MARK)) {
-    const t = text.slice(MARK.length);
+  const inDoc = paraTexts.includes(text);
+  const t = text.replace(/^[^\p{L}\p{N}\p{P}\p{S}]+/u, ''); // bo ky tu an dau ghi chu
+  if (!inDoc && report.changes.some((y) => !y._done && t.startsWith(markLabel(y)))) {
     const x = report.changes.find((y) => !y._done && t.startsWith(markLabel(y) + ' ' + normText(y.group))) ||
       report.changes.find((y) => !y._done && t.startsWith(markLabel(y)));
     highlight(x ? x.id : null);
