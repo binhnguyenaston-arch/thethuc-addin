@@ -5,7 +5,6 @@ import { isFormatGroup, locate, wordSearchText, normText } from './locate.js';
 const $ = (id) => document.getElementById(id);
 let engine = null;          // ham [JSExport] cua loi C#
 let report = null;          // ket qua Kiem tra gan nhat
-let lastMode = 'format';    // nut vua bam: format | spell
 const choice = new Map();   // id cho sua -> co ap dung khong (nguoi dung chon)
 
 // ------------------------------------------------------------------ trang thai
@@ -335,8 +334,6 @@ function guard(fn) {
 
 Office.onReady(async (info) => {
   loadOptions();
-  const params = new URLSearchParams(location.search);
-  lastMode = params.get('mode') === 'spell' ? 'spell' : 'format';
   for (const id of ['optTrack', 'optSpell', 'optPages', 'optTone', 'optStandard']) {
     $(id).addEventListener('change', () => { saveOptions(); report = null; });
   }
@@ -357,12 +354,13 @@ Office.onReady(async (info) => {
     return;
   }
   busy(false);
-  // Mo tu nut tren ribbon: kiem tra ngay de xem truoc
+  // Mo tu nut Thể Thức tren ribbon: kiem tra ngay de xem truoc
   await guard(async () => {
     await check();
     const n = report.changes.length;
-    status(lastMode === 'spell'
-      ? `Đã kiểm tra: ${report.changes.filter((x) => !isFormatGroup(x.group)).length} chỗ chính tả, câu chữ. Bỏ chọn chỗ không muốn sửa rồi bấm "Sửa chính tả".`
-      : `Đã kiểm tra: ${n} chỗ sửa chữ, ${report.findings.filter((x) => x.level === 'error').length} lỗi phải sửa tay. Xem bên dưới rồi bấm "Sửa thể thức".`);
+    const nSpell = report.changes.filter((x) => !isFormatGroup(x.group)).length;
+    const nErr = report.findings.filter((x) => x.level === 'error').length;
+    status(`Đã kiểm tra: ${n} chỗ sửa chữ (${nSpell} chỗ chính tả, câu chữ), ${nErr} lỗi phải sửa tay. ` +
+      'Xem bên dưới rồi bấm "Sửa thể thức" (sửa toàn bộ) hoặc "Sửa chính tả" (chỉ sửa chữ).');
   })();
 });
