@@ -1,6 +1,6 @@
 // Khung "The Thuc" trong Word: goi loi C# (WebAssembly) tren chinh van ban dang mo.
 // Van ban xu ly hoan toan trong may, khong gui di dau.
-import { isFormatGroup, locate, wordSearchText, normText, pickChange, mergeInto } from './locate.js?v=0.10.16-1797934667';
+import { isFormatGroup, locateAll, widen, wordSearchText, normText, pickChange, mergeInto } from './locate.js?v=0.10.17-1797995349';
 
 const $ = (id) => document.getElementById(id);
 let engine = null;          // ham [JSExport] cua loi C#
@@ -123,10 +123,21 @@ async function check() {
   const bytes = await getDocBytes();
   report = runEngine(bytes, false, null);
   choice.clear();
+  report.changes = report.changes.map(widen);
   for (const c of report.changes) choice.set(c.id, c.defaultOn);
   render();
   await mapChanges().catch(() => {});
   return bytes;
+}
+
+/**
+ * Vi tri cua MOI cho sua chua lam (Map cho sua -> vi tri). Phai tim chung mot luot ke ca cho khong tick:
+ * chu sai lap lai o nhieu doan giong nhau thi moi cho sua nhan dung mot vi tri rieng.
+ */
+function locateOpen(texts) {
+  const open = report.changes.filter((x) => !x._done);
+  const hits = locateAll(texts, open);
+  return new Map(open.map((x, i) => [x, hits[i]]).filter(([, h]) => h));
 }
 
 /** Tim vi tri tung cho sua trong van ban (de bam vao van ban thi khung chi ra dung cho sua). */
@@ -138,8 +149,9 @@ async function mapChanges() {
     await context.sync();
     paraTexts = ps.items.map((p) => normText(p.text));
   });
+  const hits = locateOpen(paraTexts);
   for (const x of report.changes) {
-    const hit = x._done ? null : locate(paraTexts, x);
+    const hit = hits.get(x) || null;
     x._para = hit ? hit.para : null;
     x._off = hit ? hit.offset : 0;
   }
@@ -280,9 +292,9 @@ function renderChanges(host, title, list) {
 // ------------------------------------------------------------------ chon cho sua trong van ban
 
 async function findRange(context, paragraphs, x) {
-  const hit = locate(paragraphs.items.map((p) => p.text), x);
-  if (!hit || x.before.length > 255) return null;
-  const ranges = paragraphs.items[hit.para].search(wordSearchText(x.before), { matchCase: true });
+  const hit = locateOpen(paragraphs.items.map((p) => p.text)).get(x);
+  if (!hit) return null;
+  const ranges = paragraphs.items[hit.para].search(wordSearchText(hit.text), { matchCase: true });
   ranges.load('items');
   await context.sync();
   const r = ranges.items[hit.occ];
@@ -328,11 +340,12 @@ async function markChanges() {
     paragraphs.load('items/text');
     await context.sync();
     const texts = paragraphs.items.map((p) => normText(p.text));
+    const hits = locateOpen(texts);
     const plan = [];
     for (const x of todo) {
-      const hit = x.before.length <= 255 ? locate(texts, x) : null;
+      const hit = hits.get(x);
       if (!hit) continue;
-      const ranges = paragraphs.items[hit.para].search(wordSearchText(x.before), { matchCase: true });
+      const ranges = paragraphs.items[hit.para].search(wordSearchText(hit.text), { matchCase: true });
       ranges.load('items');
       plan.push({ x, hit, ranges });
     }
@@ -383,9 +396,9 @@ const fixSpelling = () => replaceChosen((x) => !isFormatGroup(x.group), 'chính 
 /** Sua chi nhung cho dang tick trong danh sach (ca chinh ta lan the thuc chu), khong doi dinh dang. */
 const fixChosen = () => replaceChosen(() => true, 'đã chọn');
 
-/** Gop cho sua x vao lan thay p (cho sua chong nhau); rel = vi tri x trong chu goc cua p. */
-function merge(p, x, rel) {
-  const t = mergeInto(p.x.before, p.text, x.before, x.after, rel);
+/** Gop cho sua x vao lan thay p (cho sua chong nhau); hit = vi tri cua x. */
+function merge(p, x, hit) {
+  const t = mergeInto(p.hit.text, p.text, hit.text, x.after, hit.offset - p.hit.offset);
   if (t == null) return false;
   p.text = t;
   return true;
@@ -412,40 +425,46 @@ async function replaceChosen(keep, what) {
       doc.changeTrackingMode = Word.ChangeTrackingMode.trackAll;
       await context.sync();
     }
-    const paragraphs = doc.body.paragraphs;
-    paragraphs.load('items/text');
-    await context.sync();
-    // 1) Tim vi tri moi cho sua tren chu goc (khong sua gi) – mot lan gui cho Word
-    const texts = paragraphs.items.map((p) => normText(p.text));
-    const plan = [];
-    const taken = texts.map(() => []);   // khoang [dau, cuoi) da co cho sua trong moi doan
-    for (const x of todo) {
-      const hit = x.before.length <= 255 ? locate(texts, x) : null;
-      const end = hit ? hit.offset + x.before.length : 0;
-      if (!hit) { x._miss = true; miss++; continue; }
-      const over = taken[hit.para].find(([a, b]) => hit.offset < b && end > a);
-      if (over) {
-        // Cho sua chong len cho sua khac (vd "Số 5 - TTr / VP" → "Số 05-TTr/VP" roi "VP" → "VPĐU"): gop vao mot lan thay
-        const p = over[2];
-        if (merge(p, x, hit.offset - over[0])) { p.also.push(x); continue; }
-        x._miss = true; miss++;
-        continue;
+    // Lan 2 chi chay khi con cho chua thay: cho sua tiep noi cho sua truoc ("xã, ," -> "xã,," -> "xã,") chi hien ra sau lan 1
+    // (dang ghi Track Changes thi thoi: chu da xoa van con trong doan, de tim nham)
+    for (let round = 0; round < (opts().track ? 1 : 2); round++) {
+      const left = todo.filter((x) => !x._done);
+      if (!left.length) break;
+      const paragraphs = doc.body.paragraphs;
+      paragraphs.load('items/text');
+      await context.sync();
+      // 1) Tim vi tri moi cho sua tren chu goc (khong sua gi) – mot lan gui cho Word
+      const texts = paragraphs.items.map((p) => normText(p.text));
+      const hits = locateOpen(texts);
+      const plan = [];
+      const taken = texts.map(() => []);   // khoang [dau, cuoi) da co cho sua trong moi doan
+      for (const x of left) {
+        const hit = hits.get(x);
+        if (!hit) continue;
+        const end = hit.offset + hit.text.length;
+        const over = taken[hit.para].find(([a, b]) => hit.offset < b && end > a);
+        if (over) {
+          // Cho sua chong len cho sua khac (vd "Số 5 - TTr / VP" → "Số 05-TTr/VP" roi "VP" → "VPĐU"): gop vao mot lan thay
+          const p = over[2];
+          if (merge(p, x, hit)) { p.also.push(x); }
+          continue;
+        }
+        const p = { x, hit, ranges: null, text: x.after, also: [] };
+        taken[hit.para].push([hit.offset, end, p]);
+        p.ranges = paragraphs.items[hit.para].search(wordSearchText(hit.text), { matchCase: true });
+        p.ranges.load('items');
+        plan.push(p);
       }
-      const p = { x, hit, ranges: null, text: x.after, also: [] };
-      taken[hit.para].push([hit.offset, end, p]);
-      p.ranges = paragraphs.items[hit.para].search(wordSearchText(x.before), { matchCase: true });
-      p.ranges.load('items');
-      plan.push(p);
+      await context.sync();
+      // 2) Thay chu tat ca cung luc: Word ghi thanh MOT buoc Hoan tac
+      for (const { x, hit, ranges, text, also } of plan) {
+        const r = ranges.items[hit.occ];
+        const all = [x, ...also];
+        if (r) { r.insertText(text, 'Replace'); all.forEach((y) => { y._done = true; }); ok += all.length; }
+      }
+      await context.sync();
     }
-    await context.sync();
-    // 2) Thay chu tat ca cung luc: Word ghi thanh MOT buoc Hoan tac
-    for (const { x, hit, ranges, text, also } of plan) {
-      const r = ranges.items[hit.occ];
-      const all = [x, ...also];
-      if (r) { r.insertText(text, 'Replace'); all.forEach((y) => { y._done = true; }); ok += all.length; }
-      else { all.forEach((y) => { y._miss = true; }); miss += all.length; }
-    }
-    await context.sync();
+    for (const x of todo) if (!x._done) { x._miss = true; miss++; }
     if (oldMode !== null) {
       doc.changeTrackingMode = oldMode;
       await context.sync();
