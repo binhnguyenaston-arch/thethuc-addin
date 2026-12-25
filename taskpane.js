@@ -1,6 +1,6 @@
 // Khung "The Thuc" trong Word: goi loi C# (WebAssembly) tren chinh van ban dang mo.
 // Van ban xu ly hoan toan trong may, khong gui di dau.
-import { isFormatGroup, locateAll, widen, wordSearchText, normText, pickChange, mergeInto } from './locate.js?v=0.10.17-1797995349';
+import { isFormatGroup, locateAll, widen, wordSearchText, normText, pickChange, mergeInto } from './locate.js?v=0.10.18-1798173697';
 
 const $ = (id) => document.getElementById(id);
 let engine = null;          // ham [JSExport] cua loi C#
